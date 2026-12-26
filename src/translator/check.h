@@ -58,6 +58,7 @@ void check_class(const ast::ClassDef& cd, const TypeModel& types, const LineMap&
 struct ModuleFacts
 {
     std::map<std::string, std::string> vars;
+    std::set<std::string> foreign_vars; // the names from "vars" that an import owns
     std::vector<const std::vector<ast::Method>*> fns; // the own free functions, the imported ones
 };
 

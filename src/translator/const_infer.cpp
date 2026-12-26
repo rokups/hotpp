@@ -121,6 +121,7 @@ struct BodyInfo
     std::map<std::string, bool> copy_ok; // true when "return name;" copies at no risk
     std::map<std::string, bool> scalar; // true when each declaration of the name is a number
     std::set<std::string> written = {};
+    std::set<std::string> through = {}; // the handles with a use that can change the target
     // The names that an assignment, "++" or "--" writes (a subset of "written"). The check of a
     // lambda (G06) reads it: only such a write is sure.
     std::set<std::string> assigned = {};
@@ -204,8 +205,7 @@ struct BodyInfo
     {
         if (!r.name)
             return;
-        if (r.exact || !is_handle_name(*r.name))
-            written.insert(*r.name);
+        (r.exact || !is_handle_name(*r.name) ? written : through).insert(*r.name);
     }
 
     // An assignment, "++" or "--" through the path of a name.
@@ -600,110 +600,72 @@ bool returns_access(const Method& m)
     return m.ret_ref;
 }
 
-// The plain methods of the class that change the object. The pass is conservative: a use that is
-// not surely a read changes the object.
-// "unseen": methods without a body here. Each one changes the object.
-std::set<const Method*> self_writing_methods_of(const std::vector<const Method*>& methods,
-    const std::vector<const Field*>& fields, const std::set<const Method*>& unseen, const ConstContext& ctx)
+} // namespace
+
+SelfWrites self_writes(const Method& m, const std::map<std::string, const Field*>& fields,
+    const std::set<std::string>& methods, const ConstContext& ctx)
 {
-    std::set<std::string> names; // the plain methods of the struct
-    for (const Method* m : methods)
-        if (m->op.empty())
-            names.insert(m->name);
-    std::set<std::string> own; // the fields and "this"
-    own.insert("this");
-    for (const Field* f : fields)
-        own.insert(f->name);
-    // The direct result of each method, and the methods of the struct that it calls.
-    std::map<const Method*, bool> writes;
-    std::map<const Method*, std::set<std::string>> calls;
-    for (const Method* mp : methods)
+    SelfWrites out;
+    if (m.raw || m.is_async || m.is_coroutine || m.is_static || returns_access(m))
     {
-        const Method& m = *mp;
-        if (!m.op.empty())
-            continue;
-        if (unseen.count(mp) || m.raw || m.is_async || m.is_coroutine || m.is_static || returns_access(m))
-        {
-            writes[&m] = true;
-            continue;
-        }
-        BodyInfo info{ctx, {}, {}, {}, {}};
-        info.self_mode = true;
-        info.self_methods = &names;
-        // The facts of the fields: a handle field keeps its value when the code changes its
-        // target. A local with the same name joins the facts (see "declare").
-        for (const Field* fp : fields)
-        {
-            const Field& f = *fp;
-            const std::string& t = f.script_type.empty() ? f.type : f.script_type;
-            info.handle[f.name] = !ctx.handle_fields_write && !f.weak && info.handle_type(t, false);
-            info.scalar[f.name] = is_builtin_scalar(t);
-        }
-        info.run(m.params, m.body);
-        bool w = false;
-        for (const std::string& n : info.written)
-            w = w || own.count(n);
-        writes[&m] = w;
-        calls[&m] = std::move(info.self_calls);
+        out.object = true;
+        return out;
     }
+    BodyInfo info{ctx, {}, {}, {}, {}};
+    info.self_mode = true;
+    info.self_methods = &methods;
+    // The facts of the fields: a handle field keeps its value when the code changes its
+    // target. A local with the same name joins the facts (see "declare").
+    for (const auto& [name, f] : fields)
+    {
+        const std::string& t = f->script_type.empty() ? f->type : f->script_type;
+        info.handle[name] = !f->weak && info.handle_type(t, false);
+        info.scalar[name] = is_builtin_scalar(t);
+    }
+    info.run(m.params, m.body);
+    const auto own = [&](const std::string& n) { return n == "this" || fields.count(n) != 0; };
+    out.object = std::any_of(info.written.begin(), info.written.end(), own);
+    out.target = std::any_of(info.through.begin(), info.through.end(), own);
+    out.calls = std::move(info.self_calls);
+    return out;
+}
+
+namespace
+{
+
+// Sets "Method::self_const" on each plain method of a struct that never changes the object. The pass is
+// conservative: a use that is not surely a read changes the object.
+void infer_self_const(ClassDef& cd, const ConstContext& ctx)
+{
+    std::map<std::string, const Field*> fields;
+    for (const Field& f : cd.fields)
+        fields.emplace(f.name, &f);
+    std::set<std::string> names; // the plain methods of the struct
+    for (const Method& m : cd.methods)
+        if (m.op.empty())
+            names.insert(m.name);
+    std::map<const Method*, SelfWrites> writes;
+    std::set<std::string> writers;
+    for (const Method& m : cd.methods)
+        if (m.op.empty() && (writes[&m] = self_writes(m, fields, names, ctx)).object)
+            writers.insert(m.name);
     // A call of a method that changes the object changes the object. An overload counts too.
     for (bool changed = true; changed;)
     {
         changed = false;
-        for (const Method* m : methods)
-        {
-            if (!m->op.empty() || writes[m])
-                continue;
-            for (const std::string& c : calls[m])
-                for (const Method* o : methods)
-                    if (o->op.empty() && o->name == c && writes[o] && !writes[m])
-                        writes[m] = changed = true;
-        }
+        for (auto& [m, w] : writes)
+            for (const std::string& c : w.calls)
+                if (!w.object && writers.count(c))
+                {
+                    w.object = changed = true;
+                    writers.insert(m->name);
+                }
     }
-    std::set<const Method*> out;
-    for (const Method* m : methods)
-        if (m->op.empty() && writes[m])
-            out.insert(m);
-    return out;
-}
-
-std::set<const Method*> self_writing_methods_of(const ClassDef& cd, const ConstContext& ctx)
-{
-    std::vector<const Method*> methods;
-    for (const Method& m : cd.methods)
-        methods.push_back(&m);
-    std::vector<const Field*> fields;
-    for (const Field& f : cd.fields)
-        fields.push_back(&f);
-    return self_writing_methods_of(methods, fields, {}, ctx);
-}
-
-// Sets "Method::self_const" on each plain method of a struct that never changes the object.
-void infer_self_const(ClassDef& cd, const ConstContext& ctx)
-{
-    const std::set<const Method*> writing = self_writing_methods_of(cd, ctx);
     for (Method& m : cd.methods)
-        m.self_const = !m.op.empty() ? false : !writing.count(&m);
+        m.self_const = m.op.empty() && !writes[&m].object;
 }
 
 } // namespace
-
-std::set<std::string> self_writing_methods(const ast::ClassDef& cd, const ConstContext& ctx)
-{
-    std::set<std::string> out;
-    for (const Method* m : self_writing_methods_of(cd, ctx))
-        out.insert(m->name);
-    return out;
-}
-
-std::set<std::string> self_writing_methods(const std::vector<const Method*>& methods,
-    const std::vector<const ast::Field*>& fields, const std::set<const Method*>& unseen, const ConstContext& ctx)
-{
-    std::set<std::string> out;
-    for (const Method* m : self_writing_methods_of(methods, fields, unseen, ctx))
-        out.insert(m->name);
-    return out;
-}
 
 DirectWrites direct_writes(const ast::Method& m)
 {

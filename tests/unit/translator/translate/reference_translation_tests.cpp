@@ -446,6 +446,137 @@ TEST(ReferenceTranslation, RefMadeStaleByAParentMethodIsAnError)
     }
 }
 
+// HOT-232: which body a call reaches, and what it can change. The parent is in the unit or in an import.
+TEST(ReferenceTranslation, RefMadeStaleByACallThatReachesAParentOrAnOverride)
+{
+    const std::string game =
+        "std.vector<int> shared;\nclass Game {\n public int logs = 0;\n"
+        " public std.vector<int> items;\n public int Health { get; set; }\n"
+        " public int Half { get { return Health / 2; } }\n public void Log() { logs += 1; }\n"
+        " public readonly int Read() { return logs; }\n public static void Wipe() { shared.clear(); }\n"
+        " public void Set(int a) { items.clear(); }\n public void Set(float a) { items.clear(); }\n"
+        " public virtual void Hit() { }\n public void Fire() { Hit(); }\n}\n";
+    struct Case
+    {
+        const char* name;
+        const char* before; // the text before the class
+        const char* members;
+        const char* source; // the container of the "ref"
+        const char* call;
+        const char* cause; // null: the script is valid
+    };
+    // The class is "Kid : Game". It has the container "mine".
+    const Case imported[] = {
+        {"b_autoprop", "", "", "mine", "k = Health", nullptr},
+        {"b_getprop", "", "", "mine", "k = Half", nullptr},
+        {"d_newimp", "", "", "mine", "Health = 3", nullptr},
+        {"c_autoparent_items", "", "", "items", "Health += 3", nullptr},
+        {"fp1", "", "", "mine", "Log()", nullptr},
+        {"fp6", "", "", "mine", "base.Log()", nullptr},
+        {"b_viaown", "", "private void Step() { Log(); }", "mine", "Step()", nullptr},
+        {"own base call", "", "private void Step() { base.Log(); }", "mine", "Step()", nullptr},
+        {"fp5", "std.vector<int> own;\n", "", "own", "Log()", nullptr},
+        {"d_newimp_ro", "", "", "items", "k = Read()", nullptr},
+        {"fp4", "", "", "mine", "Wipe()", nullptr},
+        {"other override", "", "public override void Hit() { k = 1; }", "mine", "Fire()", nullptr},
+        {"virtual of the unit", "class Mid : Game { public virtual void Own() { } }\n",
+            "public new void Own() { mine.clear(); }", "mine", "Fire()", nullptr},
+        {"readonly method", "", "public readonly int G() { return Read() + Health; }", "mine", "G()", nullptr},
+        {"inherited field", "", "", "items", "Log()", "'Log()'"},
+        {"d_impovl", "", "", "items", "Set(1)", "'Set()'"},
+        {"b_swipe", "", "", "shared", "Wipe()", "'Wipe()'"},
+        {"import variable", "", "", "shared", "Log()", "'Log()'"},
+        {"un1", "", "public override void Hit() { mine.clear(); }", "mine", "Fire()", "'Fire()'"},
+        {"un1 base", "", "public override void Hit() { mine.clear(); }", "mine", "base.Fire()", "'base.Fire()'"},
+        {"override of a variable", "std.vector<int> own;\n", "public override void Hit() { own.clear(); }", "own",
+            "Fire()", "'Fire()'"},
+        {"c_dele", "", "", "items", "Game me = this; me.items.clear()", "'me.items.clear()'"},
+    };
+    const auto check = [&](const Case& c, const std::string& script, const hotc::TranslateResult& r)
+    {
+        EXPECT_EQ(r.ok, c.cause == nullptr) << c.name << "\n" << script << r.diagnostics;
+        if (c.cause)
+            EXPECT_TRUE(has(r.diagnostics, std::string("'r' is stale: ") + c.cause)) << c.name << r.diagnostics;
+    };
+    const auto kid = [](const Case& c, const char* base)
+    {
+        return std::string(c.before) + "class Kid : " + base
+            + " {\n private std.vector<int> mine;\n private int k = 0;\n " + c.members + "\n public int F() {\n  "
+            + c.source + ".push_back(1);\n  ref var r = " + c.source + "[0];\n  " + c.call + ";\n  return r;\n }\n}\n";
+    };
+    for (const Case& c : imported)
+    {
+        hotc::TranslateOptions o;
+        o.script_name = "t.hot";
+        o.generation = 1;
+        o.modules = {{"game.hot", game}};
+        o.script_text = "using \"game.hot\";\n" + kid(c, has(c.before, "Mid") ? "Mid" : "Game");
+        check(c, o.script_text, hotc::translate(o));
+    }
+    // The parent is in the unit, so each body is known.
+    const std::string head = "std.vector<int> own;\nclass A {\n public std.vector<int> items;\n";
+    const Case local[] = {
+        {"c_autosame", "public int Health { get; set; } }", "", "mine", "Health = Health + 1", nullptr},
+        {"newhide valid", "public void Impl() { } public void Clear() { Impl(); } }",
+            "public new void Impl() { items.clear(); }", "items", "Clear()", nullptr},
+        {"virtual new", "public virtual void Hit() { } public void Fire() { Hit(); } }",
+            "public new void Hit() { items.clear(); }", "items", "Fire()", nullptr},
+        {"base skips the override", "public virtual void Hit() { } }", "public override void Hit() { items.clear(); }",
+            "items", "base.Hit()", nullptr},
+        {"cycle", "public void P(int n) { if (n > 0) Q(n - 1); } public void Q(int n) { P(n); } }", "", "items", "P(1)",
+            nullptr},
+        {"other object", "public void Clear() { items.clear(); } }", "public A? other;", "items",
+            "A me = this; me = other; me.Clear()", nullptr},
+        {"alias read", "}", "", "items", "A me = this; k = (int)me.items.size()", nullptr},
+        {"propm of another", "public int P { get { return 1; } set { items.clear(); } } }", "", "own", "P = 3",
+            nullptr},
+        {"c_ovlall", "}", "public void Clear() { items.clear(); } public void Clear(int a) { items.clear(); }", "items",
+            "Clear(1)", "'Clear()'"},
+        {"d_ovlnames", "public void Set(int a) { items.clear(); } public void Set(float a) { items.clear(); } }", "",
+            "items", "base.Set(2)", "'base.Set()'"},
+        {"d_ovlstep", "public void Set(int a) { items.clear(); } public void Set(float a) { items.clear(); } }",
+            "public void Step() { Set(1); }", "items", "Step()", "'Step()'"},
+        {"newhide", "public void Clear() { Impl(); } public void Impl() { items.clear(); } }",
+            "public new void Impl() { }", "items", "Clear()", "'Clear()'"},
+        {"newhide of a variable", "public void Clear() { Impl(); } public void Impl() { own.clear(); } }",
+            "public new void Impl() { }", "own", "Clear()", "'Clear()'"},
+        {"virt2", "public virtual void Hit() { } public void Fire() { Hit(); } }",
+            "public override void Hit() { items.clear(); }", "items", "Fire()", "'Fire()'"},
+        {"virtbase", "public virtual void Hit() { } public void Fire() { Hit(); } }",
+            "public override void Hit() { items.clear(); }", "items", "base.Fire()", "'base.Fire()'"},
+        {"prop", "public int P { get { return 1; } set { items.clear(); } } }", "", "items", "P = 3",
+            "the property 'P'"},
+        {"propm", "}", "public int P { get { return 1; } set { own.clear(); } }", "own", "P = 3", "the property 'P'"},
+        {"m_propcall", "public void Clear() { own.clear(); } public int P { get { Clear(); return 1; } } }", "", "own",
+            "k = P", "the property 'P'"},
+        {"propm in a method", "public int P { get { return 1; } set { own.clear(); } } }", "public void G() { P = 1; }",
+            "own", "G()", "'G()'"},
+        {"m_castthis", "public void Clear() { items.clear(); } }", "", "items", "A me = this; me.Clear()",
+            "'me.Clear()'"},
+    };
+    for (const Case& c : local)
+    {
+        const Case kid_only{c.name, "", c.members, c.source, c.call, c.cause};
+        const std::string script = head + c.before + "\n" + kid(kid_only, "A");
+        check(c, script, translate_text(script));
+    }
+    // m_foreachnewhide: the loop uses the "ref" again.
+    EXPECT_TRUE(has(translate_text(head
+                        + "public void Go() { Impl(); } public void Impl() { items.push_back(1); } }\n"
+                          "class B : A { public new void Impl() { }\n public int F() { int s = 0; "
+                          "foreach (ref var x in items) { Go(); s += x; } return s; } }\n")
+                        .diagnostics,
+        "'x' is stale: 'Go()'"));
+    // d_ro2: a "readonly" method changes an inherited field, itself or through an inherited method.
+    for (const char* body : {"Clear(); return 1;", "items.clear(); return 1;", "Set(1); return 1;"})
+    {
+        const std::string d = translate_text(head + "public void Clear() { items.clear(); } public void Set(int a) { Clear(); }"
+                                                    " public void Set(float a) { } }\nclass B : A { public readonly int G() { "
+            + body + " } }\n").diagnostics;
+        EXPECT_TRUE(has(d, "readonly method 'G' changes the object")) << body << d;
+    }
+}
+
 // R3: a "ref" cannot be live across an "await".
 static hotc::TranslateResult translate_cpp20(const std::string& script)
 {

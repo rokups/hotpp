@@ -807,6 +807,24 @@ struct StaticAssert
     uint32_t pos = 0;
 };
 
+// The names that a body can change (the stale rule). "all": any name, or not known.
+struct NameWrites
+{
+    std::set<std::string> names;
+    bool all = false;
+};
+
+// What the body of one method does itself, without the methods that it calls.
+struct BodyFacts
+{
+    bool writes = false; // the body can change the object (the const inference rules)
+    bool writes_target = false; // the same, and also a write through a handle or pointer field
+    bool unseen = false; // the body is in another unit: it can run each override of its class
+    NameWrites fields, vars; // the fields of "this", the module variables
+    // The methods of the object that the body calls: the written name and the form ("own_callee").
+    std::set<std::pair<std::string, char>> calls;
+};
+
 struct Method
 {
     // True when the function overrides a base virtual method. The translator sets it after
@@ -889,6 +907,9 @@ struct Method
     int raw_line = 0; // the script line of the "{": the first line of "raw_body"
     std::vector<RawLine> raw_pre; // statements that come before "raw_body" (the member initializers of a constructor)
     TypeRef ret_tree{}; // the tree of "ret"
+    // The checker fills it from the raw body, before the lowering of the first class.
+    // Not thread safe: fill it before the class is shared.
+    mutable std::optional<BodyFacts> facts{};
 };
 
 // A constructor: "Name(T a) : base(args) { body }". The name is the name of the class.
@@ -971,16 +992,6 @@ struct TypeAlias
     TypeRef type_tree{}, resolved_tree{}; // the trees of "type" and "resolved"
 };
 
-// The fields of "this" that an own method can change (the stale rule). "all": any field, or not known.
-struct FieldWrites
-{
-    std::set<std::string> fields;
-    bool all = false;
-    bool by_property = false; // a setter or a getter writes, also through a called own method
-};
-
-using FieldWritesMap = std::map<std::pair<const struct ClassDef*, std::string>, FieldWrites>;
-
 struct ClassDef
 {
     std::string name, base;
@@ -1013,12 +1024,6 @@ struct ClassDef
     std::vector<Property> props; // in source order
     std::vector<TypeAlias> aliases; // "using Name = type;" in the class body, in source order
     bool is_value = false; // a struct
-    // The methods that change the object (the checker fills it from the raw bodies before the lowering).
-    // Not thread safe: fill it before the class is shared.
-    mutable std::optional<std::set<std::string>> writers;
-    // The same for the fields that each method of a child class can change. The key: the parent for
-    // "base.M()", else null, and the method name.
-    mutable std::optional<FieldWritesMap> field_writes;
     bool is_abstract = false; // "abstract class C { }": the class can have abstract methods
     bool is_sealed = false; // "sealed class C { }": no class derives from it
     bool is_private = false; // "private class C { }" at file level: importers do not see the class
