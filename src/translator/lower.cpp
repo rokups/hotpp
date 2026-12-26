@@ -681,6 +681,59 @@ struct Lowerer
         return it == cx.classes.end() ? nullptr : it->second;
     }
 
+    // True when the form of the expression shows that it is null, a number, a text or a bool.
+    static bool plain_value(const Expr& e)
+    {
+        if (std::holds_alternative<NullExpr>(e.v) || std::holds_alternative<StringExpr>(e.v)
+            || std::holds_alternative<CharExpr>(e.v) || std::holds_alternative<InterpExpr>(e.v) || constant_tree(e))
+            return true;
+        if (const auto* p = std::get_if<ParenExpr>(&e.v))
+            return p->inner && plain_value(*p->inner);
+        if (const auto* n = std::get_if<NameExpr>(&e.v))
+            return n->parts.size() == 1 && (n->parts[0] == "true" || n->parts[0] == "false");
+        if (const auto* u = std::get_if<UnaryExpr>(&e.v))
+            return !u->postfix && u->op == "!";
+        const auto* b = std::get_if<BinaryExpr>(&e.v);
+        return b && (b->op == "==" || b->op == "!=" || b->op == "&&" || b->op == "||");
+    }
+
+    // True when the argument "a" can give a script object to a static function. A known argument type
+    // decides. Else each overload that takes "argc" arguments counts, so no case stays open.
+    bool passes_script_object(const Expr& a, size_t i, size_t argc, const Method& fn, const std::vector<Method>* group)
+    {
+        if (plain_value(a))
+            return false;
+        if (const std::string t = type_of(a); !t.empty())
+            return names_script_object(t);
+        const auto takes_one = [&](const Method& m)
+        {
+            if (i >= m.params.size())
+                return false;
+            const Param& p = m.params[i];
+            return names_script_object(p.script_type.empty() ? p.type : p.script_type);
+        };
+        if (fn.src_name.empty() || !group)
+            return takes_one(fn);
+        return std::any_of(group->begin(), group->end(),
+            [&](const Method& o) { return o.src_name == fn.src_name && takes(o, argc) && takes_one(o); });
+    }
+
+    // True when the type text names a script class or a script interface, also as an argument of a
+    // container or of "?". A qualified name must match as a whole: "Eng.Item" is not "Item".
+    bool names_script_object(const std::string& t) const
+    {
+        static const char* const word = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$.:";
+        for (size_t b = t.find_first_of(word); b != std::string::npos; b = t.find_first_of(word, b))
+        {
+            const size_t e = std::min(t.find_first_not_of(word, b), t.size());
+            const std::string name = t.substr(b, e - b);
+            if (const ClassDef* d = class_named(name); (d && !d->is_value) || iface_named(name))
+                return true;
+            b = e;
+        }
+        return false;
+    }
+
     // The C++ head text of an entry. Without a type model it is the default table.
     std::string head(StdTypes m) const { return cx.types ? cx.types->entry_head(m) : TypeModel().entry_head(m); }
 
@@ -832,6 +885,14 @@ struct Lowerer
         return overload_in(owner.methods, m, argc);
     }
 
+    static bool takes(const Method& m, size_t argc)
+    {
+        size_t req = 0;
+        for (const Param& p : m.params)
+            req += p.def ? 0 : 1;
+        return argc >= req && argc <= m.params.size();
+    }
+
     // The same for a list of methods: the static methods of a class or the free functions.
     static const Method* overload_in(const std::vector<Method>& list, const Method* m, size_t argc)
     {
@@ -841,12 +902,7 @@ struct Lowerer
         int n = 0;
         for (const Method& o : list)
         {
-            if (o.src_name != m->src_name)
-                continue;
-            size_t req = 0;
-            for (const Param& p : o.params)
-                req += p.def ? 0 : 1;
-            if (argc >= req && argc <= o.params.size())
+            if (o.src_name == m->src_name && takes(o, argc))
             {
                 hit = &o;
                 ++n;
@@ -978,13 +1034,24 @@ struct Lowerer
                     + "': the prototype of the function comes after the declaration");
         if (owner)
             check_member(fn.access, *owner, name, pos);
+        // A static function has no stale test: it runs the new code on a block with the old layout.
+        const std::vector<Method>* group = owner ? &owner->statics : cx.free_fns;
+        if (cx.convert_hook)
+            for (size_t i = 0; i < c.args.size(); ++i)
+            {
+                if (!passes_script_object(*c.args[i], i, c.args.size(), fn, group))
+                    continue;
+                error(pos,
+                    "a 'convert_' hook cannot pass a script object to '" + (owner ? owner->name + "." : "") + name
+                        + "': the object can have the old layout. Do this in 'onReload'");
+                break;
+            }
         // An overload group has C++ forwarders of the written name (see the emitter). The
         // arguments get the coercion of the one overload that fits their number.
         // The symbol ends with the written name ("C__s_F"). The prefix keeps the segment at "pos".
         std::string sym = static_symbol(owner, fn.written_name());
         const auto name_at = static_cast<uint32_t>(name_pos ? sym.size() - fn.written_name().size() : 0);
         c.callee = make_expr(RawExpr{std::move(sym), pos, name_pos, name_at});
-        const std::vector<Method>* group = owner ? &owner->statics : cx.free_fns;
         coerce_args(c, group ? overload_in(*group, &fn, c.args.size()) : &fn, 0);
         exprs(c.args);
     }

@@ -464,10 +464,9 @@ TEST(ClassScopeTranslation, ConvertHookCannotUseAFieldOfAScriptObject)
                 + file_level + "class A { public int pet = 0;\n" + body + "}\n");
     };
     const std::string hook = "    private int convert_pet(N? old) ";
-    for (const char* bad :
-        {"{ return old == null ? 0 : old.V; }", "{ return old?.V ?? 0; }", "{ var x = g; return x == null ? 0 : x.V; }",
-            "{ return g.V; }", "{ N n = list[0]; return n.V; }", "{ return list[0].V; }", "{ old.V = 1; return 0; }",
-            "{ old.V += 1; return 0; }", "{ return old.next == null ? 0 : 1; }"})
+    for (const char* bad : {"{ return old == null ? 0 : old.V; }", "{ return old?.V ?? 0; }", "{ return g.V; }",
+             "{ var x = g; return x == null ? 0 : x.V; }", "{ N n = list[0]; return n.V; }", "{ return list[0].V; }",
+             "{ old.V = 1; return 0; }", "{ old.V += 1; return 0; }", "{ return old.next == null ? 0 : 1; }"})
     {
         const hotc::TranslateResult r = translate(hook + bad + "\n");
         EXPECT_FALSE(r.ok) << bad;
@@ -479,6 +478,90 @@ TEST(ClassScopeTranslation, ConvertHookCannotUseAFieldOfAScriptObject)
     const hotc::TranslateResult ok = translate(
         hook + "{ if (old == null) return s.X + pair.first; N? copy = old; g = copy; S t = s; return t.X; }\n");
     EXPECT_TRUE(ok.ok) << ok.diagnostics;
+}
+
+// HOT-235: a static function has no stale test, so it must not get a script object from a convert hook.
+TEST(ClassScopeTranslation, ConvertHookCannotPassAScriptObjectToAStaticFunction)
+{
+    TempDir dir;
+    write_file(dir.path() / "Lib.hot", "class Lib { public static int Peek(Lib l) { return 0; } }\n");
+    auto translate = [&](const std::string& param, const std::string& body)
+    {
+        return translate_script(dir,
+            "using <vector>;\nusing <memory>;\nusing \"Lib.hot\";\n"
+            "class N { public int V = 0; public static void Set(N q) { q.V = 5; } }\n"
+            "int total;\n"
+            "int peek(N n) { return n.V; }\n"
+            "int first(std.vector<N> l) { return 0; }\n"
+            "int maybe(N? n) { return 0; }\n"
+            "int twice(int x) { return x * 2; }\n"
+            "class A { public int pet = 0;\n    private int convert_pet("
+                + param + " old) " + body + "\n}\n");
+    };
+    const std::pair<const char*, const char*> bad[] = {{"N", "{ N.Set(old); return 1; }"},
+        {"N", "{ return peek(old); }"}, {"std.vector<N>", "{ return first(old); }"}, {"N?", "{ return maybe(old); }"},
+        {"Lib", "{ return Lib.Peek(old); }"}};
+    for (const auto& [param, body] : bad)
+    {
+        const hotc::TranslateResult r = translate(param, body);
+        EXPECT_FALSE(r.ok) << body;
+        EXPECT_TRUE(has(r.diagnostics, "a 'convert_' hook cannot pass a script object to '")) << body << r.diagnostics;
+    }
+    // HOT-235: each argument counts, also in an overload group, and also an interface handle.
+    const std::string lib =
+        "using <memory>;\nusing <string>;\nusing <utility>;\n"
+        "interface I { int V(); }\n"
+        "class N : I { public int big = 0; public override int V() { return 0; } }\n"
+        "class Item { }\n"
+        "int two(int k) { return k; }\nint two(int k, N n) { return k; }\n"
+        "int rev(N k) { return 0; }\nint rev(int k) { return k; }\n"
+        "int ovl(int k) { return k; }\nint ovl(N k) { return 0; }\n"
+        "int setI(I i) { return 0; }\nint viaI2(I i) { return 0; }\n"
+        "int txt(N k) { return 0; }\nint txt(std.string k) { return 0; }\n"
+        "int erased(std.shared_ptr<void> p) { return 0; }\n";
+    auto hook = [&](const std::string& param, const std::string& body)
+    {
+        return translate_script(dir,
+            lib + "class A { public int pet = 0;\n    private int convert_pet(" + param + " old) " + body + "\n}\n");
+    };
+    const std::pair<const char*, const char*> more_bad[] = {{"N", "{ return two(3, old); }"},
+        {"N", "{ var x = std.move(old); return ovl(x); }"}, {"N", "{ I i = old; return setI(i); }"},
+        {"I", "{ return viaI2(old); }"}, {"N", "{ I? i = old; return setI(i); }"}, {"N", "{ return erased(old); }"}};
+    for (const auto& [param, body] : more_bad)
+    {
+        const hotc::TranslateResult r = hook(param, body);
+        EXPECT_TRUE(has(r.diagnostics, "a 'convert_' hook cannot pass a script object to '")) << body << r.diagnostics;
+    }
+    const std::pair<const char*, const char*> more_good[] = {{"int", "{ return rev(3) + two(old) + ovl(old); }"},
+        {"std.shared_ptr<void>", "{ return erased(old); }"},
+        {"N", "{ return rev(-3) + rev((2 + 3)) + rev(true) + rev(old == null) + rev(!(old == null)); }"},
+        {"N", "{ return txt(\"a\") + txt($\"a{1}\"); }"}};
+    for (const auto& [param, body] : more_good)
+    {
+        const hotc::TranslateResult r = hook(param, body);
+        EXPECT_TRUE(r.ok) << body << r.diagnostics;
+    }
+    // A native type with the name of a script class is a different type.
+    write_file(dir.path() / "eng.h", "#pragma once\nnamespace Eng { struct Item { }; }\n");
+    const hotc::TranslateResult eng = translate_script(dir,
+        "using \"eng.h\";\nclass Item { }\nint use(Eng.Item e) { return 0; }\n"
+        "class A { public int pet = 0;\n    private int convert_pet(Eng.Item old) { return use(old); }\n}\n");
+    EXPECT_TRUE(eng.ok) << eng.diagnostics;
+
+    // A number, "null", a native function and a module variable that is not a script object are valid.
+    const std::pair<const char*, const char*> good[] = {{"int", "{ return twice(old) + total; }"},
+        {"int", "{ return maybe(null); }"},
+        {"std.shared_ptr<N>", "{ std.shared_ptr<N> c = std.move(old); return 1; }"}};
+    for (const auto& [param, body] : good)
+    {
+        const hotc::TranslateResult r = translate(param, body);
+        EXPECT_TRUE(r.ok) << body << r.diagnostics;
+    }
+    // A convert hook of a module variable cannot read a module variable.
+    const hotc::TranslateResult module_hook =
+        translate_script(dir, "int total;\nint count;\nint convert_count(int old) { return old + total; }\n");
+    EXPECT_TRUE(has(module_hook.diagnostics, "the module variable 'total' cannot be used in a convert hook"))
+        << module_hook.diagnostics;
 }
 
 } // namespace

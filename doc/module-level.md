@@ -273,7 +273,7 @@ Rules:
 - A function cannot have the name of a module variable, a class, an enum, a struct or an interface. The error is `'<name>' is declared twice (a function and a module variable)`, with the kind in the brackets.
 - A free function has no access word. It cannot be `static` or `async`. A free function is the static function of a module: the error for `static` is `a free function cannot be 'static'`.
 - A function is not a value. `var f = Add;` is the error `'Add' is a function; call it, or write a lambda`.
-- A module variable initializer and a convert hook cannot call a function. The error of a hook is `a convert hook cannot call the function '<name>': the new module state is not complete yet`.
+- A module variable initializer and a convert hook of a module variable cannot call a function. The error of a hook is `a convert hook cannot call the function '<name>': the new module state is not complete yet`.
 - A field initializer cannot call a function. The error is `a field initializer cannot call the function '<name>': the prototype of the function comes after the class`.
 - A default argument cannot call a function. The error is `a default argument cannot call the function '<name>': the prototype of the function comes after the declaration`.
 - An imported script can have free functions and module variables. The importer gets the declarations of the public ones. The body and the storage stay in the owner module. The importer calls a function through `hot::call_fn` and uses a variable through `hot::mod_var`. A `private` name is hidden from the importer. The import is not transitive. A free function or a module variable of an import of an import is not visible. The C++ error `unknown name` has a hint with the `using` line to add.
@@ -329,4 +329,4 @@ using "Weapon.h";
 
 A stub can cover only the subclasses of a type, and `cpp_prelude` adds C++ text: see "Scope of a stub" in [native-interop-scope.md](native-interop-scope.md).
 
-A convert hook (`T convert_<var>(Old old)`) is a special function at file level. A convert hook cannot read a module variable. An imported script can have module variables and free functions: the importer gets the declarations of the public ones. A convert hook stays in its own module. The importer gets no copy of it.
+A convert hook (`T convert_<var>(Old old)`) is a special function at file level. A convert hook of a module variable cannot read a module variable. A convert hook of a class field can. An imported script can have module variables and free functions: the importer gets the declarations of the public ones. A convert hook stays in its own module. The importer gets no copy of it.
