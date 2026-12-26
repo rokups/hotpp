@@ -548,7 +548,7 @@ template <class H, class S> HOT_HIDDEN H handle_from_this(S* self)
     {
         static_assert(!detail::is_std_shared<H>::value,
             "a std::shared_ptr cannot come from a raw pointer. A std::enable_shared_from_this native base must be "
-            "public");
+            "public, and only one native base can have it");
         return H(self);
     }
 }
