@@ -172,6 +172,7 @@ struct BaseInfo
     bool default_ctor = false;
     bool any_ctor = false; // the class declares a constructor
     bool final_cls = false; // the class is "final": no class can derive from it
+    bool esft = false; // the class or a public base is std::enable_shared_from_this
     bool too_deep = false; // the chain of bases has more than 32 levels (a recursive template)
     // The public bases of the class and of its bases, as C++ names. A type record lists them (design 15:111).
     std::vector<std::string> bases;

@@ -552,6 +552,8 @@ void collect_virtuals(CXCursor cls, BaseInfo& info, const Subst& sub = {}, int d
                 if (b.find("type-parameter") == std::string::npos)
                     info.bases.push_back(b);
             }
+            if (info.walk_public && cxs(clang_getCursorSpelling(def)) == "enable_shared_from_this")
+                info.esft = true;
             struct Restore
             {
                 bool& flag;
