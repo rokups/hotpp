@@ -576,6 +576,45 @@ TEST(Launcher, ReplacedImportRecovers)
     }
 }
 
+// The failed build has the new unit "util2.hot". Then no "using" line names it: it does not block.
+TEST(Launcher, FailedNewImportThatIsRemovedDoesNotBlock)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        ASSERT_TRUE(f.open(backend, "return 1;")) << f.logs.back();
+        write_file(f.dir, "util2.hot", "class Util { public static int Bonus() { return x; } }\n");
+        edit_file(f.script, game_script("return Util.Bonus();", "using \"util2.hot\";\n"));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        write_file(f.dir, "util3.hot", "class Util { public static int Bonus() { return 100; } }\n");
+        edit_file(f.script, game_script("return Util.Bonus();", "using \"util3.hot\";\n"));
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_EQ(f.run(1, [](int) {}), 100);
+    }
+}
+
+// The same for a live unit. A later import of it builds its file again, also without a new edit.
+TEST(Launcher, FailedImportThatIsRemovedBuildsWhenImportedAgain)
+{
+    for (const std::string& backend : backends())
+    {
+        SCOPED_TRACE(backend);
+        ReloadFixture f;
+        const std::string uses = "using \"util.hot\";\n";
+        ASSERT_TRUE(f.open(backend, "return Util.Bonus();", uses, {{"util.hot", kUtilOne}})) << f.logs.back();
+        write_file(f.dir, "util.hot", "class Util { public static int Bonus() { return x; } }\n");
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        edit_file(f.script, game_script("return 7;"));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        edit_file(f.script, game_script("return Util.Bonus();", uses));
+        ASSERT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Failed);
+        write_file(f.dir, "util.hot", "class Util { public static int Bonus() { return 100; } }\n");
+        EXPECT_EQ(poll_until_settled(*f.program), launcher::PollStatus::Applied) << f.logs.back();
+        EXPECT_EQ(f.run(1, [](int) {}), 100);
+    }
+}
+
 TEST(Launcher, CompileErrorKeepsOldCode)
 {
     for (const std::string& backend : backends())

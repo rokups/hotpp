@@ -307,6 +307,30 @@ std::vector<std::string> all_dependencies(const std::map<std::string, UnitState>
     return out;
 }
 
+// The live units that the entry script no longer reaches through the "using" lines. They stay
+// loaded: their live objects keep their code. The walk reaches a unit of "stop" but does not follow its
+// "using" lines.
+std::set<std::string> unreached_units(const std::map<std::string, UnitState>& units, const std::string& main_unit,
+                                      const std::set<std::string>& stop = {})
+{
+    std::set<std::string> seen{main_unit};
+    std::vector<std::string> todo{main_unit};
+    while (!todo.empty())
+    {
+        const auto u = units.find(todo.back());
+        todo.pop_back();
+        if (u != units.end() && !stop.count(u->first))
+            for (const auto& [dep, hash] : u->second.imports)
+                if (seen.insert(dep).second)
+                    todo.push_back(dep);
+    }
+    std::set<std::string> out;
+    for (const auto& [name, u] : units)
+        if (!seen.count(name))
+            out.insert(name);
+    return out;
+}
+
 // Builds the units in "todo" as one batch (design: modules, step 4). Each unit is its own module. A
 // unit that the batch does not know yet (a new import) joins the batch. When the interface hash of a
 // unit changes, its importers join the batch too, until no hash changes. "known" is the table of
@@ -317,9 +341,13 @@ std::vector<std::string> all_dependencies(const std::map<std::string, UnitState>
 // A known import whose file does not exist builds as an empty script and then leaves the table. The
 // loader has no unload, so the empty module removes the classes and the imports of the unit. A
 // "using" line that still names the file gives the translator error of its importer.
+//
+// "retry" holds the units of an earlier failure. Such a unit joins only when an import chain from the
+// entry script reaches it. A unit that no "using" line reaches does not block the build.
 BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, const std::vector<std::string>& include_dirs,
                         const std::string& main_unit, std::map<std::string, UnitState> known, std::set<std::string> todo,
-                        uint32_t generation, hot::LoadMode mode, const std::map<std::string, std::string>& texts = {})
+                        uint32_t generation, hot::LoadMode mode, const std::map<std::string, std::string>& texts = {},
+                        const std::set<std::string>& retry = {})
 {
     BuildOutput out;
     std::map<std::string, std::unique_ptr<hot::PendingLoad>> pending;
@@ -337,7 +365,22 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
     // translates on build_jobs threads (begin_load_many). The heads are then processed in the index
     // order of the wave, and the new units wait for the next wave.
     backend.prewarm({}); // reads the compile database in a thread; a second call does nothing
-    while (!todo.empty())
+    // An import of such a unit again builds it: its file can differ from its live module.
+    const std::set<std::string> was_unreached = unreached_units(known, main_unit);
+    // The walk stops at a retry unit that is not built: its old "using" lines can be out of date.
+    const auto add_retry = [&]
+    {
+        std::set<std::string> stop;
+        for (const std::string& name : retry)
+            if (known.count(name) && !pending.count(name))
+                stop.insert(name);
+        const std::set<std::string> unreached = unreached_units(known, main_unit, stop);
+        for (const std::string& name : stop)
+            if (!unreached.count(name))
+                todo.insert(name);
+        return !todo.empty();
+    };
+    while (!todo.empty() || add_retry())
     {
         std::vector<std::string> names;
         for (const std::string& name : todo)
@@ -362,7 +405,7 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
                 std::error_code ec;
                 if (name != main_unit && !fs::exists(path, ec) && !ec)
                 {
-                    // A new unit without a file is a retry of an earlier failure. Drop it.
+                    // A new unit without a file. Drop it: its importer gives the error.
                     if (old == known.end())
                         continue;
                     gone.insert(name);
@@ -396,7 +439,7 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
             const bool changed = old == known.end() || old->second.iface_hash != head.iface_hash;
             known[name] = UnitState{path, head.iface_hash, head.import_hashes, head.dependencies};
             for (const auto& [dep, hash] : head.import_hashes)
-                if (!known.count(dep) && !pending.count(dep))
+                if (!pending.count(dep) && (!known.count(dep) || was_unreached.count(dep)))
                     todo.insert(dep); // a new import
             if (changed)
                 for (const auto& [unit, u] : known)
@@ -440,28 +483,6 @@ BuildOutput build_batch(hot::Backend& backend, const std::string& script_path, c
     out.units = std::move(known);
     out.dependencies = all_dependencies(out.units);
     out.ok = true;
-    return out;
-}
-
-// The live units that the entry script no longer reaches through the "using" lines. They stay
-// loaded: their live objects keep their code.
-std::set<std::string> unreached_units(const std::map<std::string, UnitState>& units, const std::string& main_unit)
-{
-    std::set<std::string> seen{main_unit};
-    std::vector<std::string> todo{main_unit};
-    while (!todo.empty())
-    {
-        const auto u = units.find(todo.back());
-        todo.pop_back();
-        if (u != units.end())
-            for (const auto& [dep, hash] : u->second.imports)
-                if (seen.insert(dep).second)
-                    todo.push_back(dep);
-    }
-    std::set<std::string> out;
-    for (const auto& [name, u] : units)
-        if (!seen.count(name))
-            out.insert(name);
     return out;
 }
 
@@ -867,8 +888,8 @@ PollStatus Program::poll()
             return PollStatus::Failed;
         }
         // The units to build. A Fresh build starts from the entry script and builds all units. A
-        // Reload builds the units whose file changed, and the units of an earlier failure. A
-        // changed script that is not a unit makes the build include all units.
+        // Reload builds the units whose file changed. build_batch adds the units of an earlier
+        // failure. A changed script that is not a unit makes the build include all units.
         std::set<std::string> todo;
         std::map<std::string, UnitState> known;
         if (mode == hot::LoadMode::Fresh)
@@ -876,7 +897,6 @@ PollStatus Program::poll()
         else
         {
             known = impl.units;
-            todo = impl.retry;
             for (const auto& [path, stamp] : pre)
             {
                 const auto old = impl.stamps.find(path);
@@ -911,13 +931,13 @@ PollStatus Program::poll()
             impl.worker = std::thread(
                 [state = &impl, backend = impl.backend.get(), script_path = impl.script_path,
                  include_dirs = impl.include_dirs, main_unit = impl.main_unit, known = std::move(known),
-                 todo = std::move(todo), texts = std::move(texts), generation = impl.build_generation,
+                 todo = std::move(todo), texts = std::move(texts), retry = impl.retry, generation = impl.build_generation,
                  mode = impl.build_mode]()
                 {
                     BuildOutput result;
                     try
                     {
-                        result = build_batch(*backend, script_path, include_dirs, main_unit, known, todo, generation, mode, texts);
+                        result = build_batch(*backend, script_path, include_dirs, main_unit, known, todo, generation, mode, texts, retry);
                     }
                     catch (const std::exception& e)
                     {
