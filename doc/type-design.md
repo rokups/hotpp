@@ -138,10 +138,10 @@ A `ref` names a place. A place has a root. The checker finds the root in the ini
 Rules:
 
 - R1 Bind. A `ref` local or `ref` loop variable needs a root with a lifetime. A temporary is an error.
-- R2 Reference. A `ref` local is a C++ reference (`auto&`). An `out` local is `const auto&`. The translator evaluates the place one time.
+- R2 Reference. A `ref` local is a C++ reference (`auto&`). An `out` local is `const auto&`. The translator evaluates the place one time. A place with an element step has a run-time guard: `auto __el0 = hot::elem<hot::Step::Index>(xs, i); auto& r = __el0.ref();`, and each use of `r` is `__el0(r)`. See [Guard of a ref](borrowing-locals.html#guard-of-a-ref).
   - A shape change or a new owner of a root while the borrow lives makes it stale. A use of a stale borrow is an error (design 06, "Stale").
-  - Pin. A place with a step through a counted pointer (a script class handle, a native shared pointer) gets a hidden copy of that pointer: `const auto r__pin = p;`. The copy keeps the object alive to the end of the scope of the borrow.
-  - A step through `this`, through a local that the body never writes, through a `T*` or through a `ref T` gets no pin.
+  - Pin. A place with a step through a counted pointer (a script class handle, a native handle, a `std.shared_ptr` of a known type, see [Limits](limits.html)) gets a hidden copy of that pointer: `const auto r__pin = p;`. The copy keeps the object alive to the end of the scope of the borrow.
+  - A step through `this`, through a local that the body never writes, through a `T*`, through a `ref T` or through a `std.unique_ptr` gets no pin.
   - `foreach (ref var x in c)` has a run-time guard. See [Change of a container in a foreach](statements-errors.html). The pin of its range comes before the loop.
 - R3 Escape. A `ref` cannot leave its block. It cannot go into a field, module variable, container element, `T?`, tuple, handle or lambda. It cannot cross an `await`. A type with `ref` inside is an error.
 - R4 Return. A method with a `ref T` return type returns a place.
@@ -160,7 +160,7 @@ Rules:
   - The error is at the use of the stale borrow, not at the event. The text is in [Diagnostics](diagnostics.html#stale-borrows-and-moved-locals).
   - A stable borrow stays valid: a field path, or an inline getter that returns one field path of `this`, with no element step in the receiver. An assignment of a new handle to the owner ends the stable borrows below it.
   - A `var` copy never goes stale. A `T*` local has no compile-time stale error: the alive check covers it.
-  - Run-time guards stay: the `foreach` guard and the checked path of a view.
+  - Run-time guards stay: the `foreach` guard, the guard of a `ref` to an element, and the checked path of a view.
   - hot-ls decides the stable fact of a native getter with a lazy parse of the body. The first request can treat it as stable. The build is the truth.
 
 Fix: copy the value (`var r = ...`), or keep the owner alive with a handle (`T`).

@@ -2187,6 +2187,40 @@ class Player : Actor {
     EXPECT_TRUE(types.empty());
 }
 
+// The guard of a "ref" local (hot::Elem in foreach.h). ASan shows a read of freed memory.
+TEST_P(BackendTests, RefGuardThrowsAfterAContainerChange)
+{
+    hot::LoadResult r = backend->load(test_support::source("ref_guard.hot"), 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Player"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    EXPECT_EQ(*hot::field_ptr<std::string>(s.inst.shell, "log"),
+        "other=1;param=!;field=!;free=!;stored=!;dtor=!;write=!;front=!;back=!;at=!;out=!;typed=!;"
+        "ret=7;nested=!;tail=!;maptail=!;refref=!;loopref=!;kept=42;index=43;mapkept=11;whole=20;"
+        "loop=23;switch=!;try=-1;list=6;listsum=5;deque=9;pair=13;pairgone=!;bind=7;");
+}
+
+// "Set(g.V)" and Set releases g: the object of the argument lives to the end of the call. Each case
+// has the value, the dead objects at the end of the callee and the dead objects after the call. A
+// case with a std::shared_ptr adds 10 to the second number when the shared object lives there.
+TEST_P(BackendTests, RefArgumentKeepsItsObjectAlive)
+{
+    hot::LoadResult r = backend->load(test_support::source("ref_arg_hold.hot"), 1);
+    ASSERT_TRUE(r) << r.error;
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(s.start(std::move(*r.module), "Player"));
+    s.commit_at_frame_boundary();
+    s.world.Tick(kDt);
+    EXPECT_EQ(*hot::field_ptr<std::string>(s.inst.shell, "log"),
+        "module=0,0,1;field=0,0,1;chain=0,1,2;static=0,0,1;element=0,0,1;effect=0,0,1;free=0,0,1;in=3,0,1;local=3,0,0;"
+        "RefLocal=0,1,2;OutLocal=0,1,2;PinOutLocal=0,1,2;PlainLoop=0,1,2;PlainParam=0,1,2;"
+        "RefLoop=0,1,2;OutLoop=0,1,2;Param=0,1,2;Captured=0,2,3;SameCall=0,0,1;"
+        "Front=0,1,2;Shared=0,12,2;SharedField=0,12,2;SharedRef=0,12,2;SharedLoop=0,12,2;PinFront=0,1,2;"
+        "PinShared=0,12,2;PinSharedField=0,12,2;PinSharedRef=0,12,2;");
+}
+
 // A foreach over a member of a temporary. Each case gives ContainerChanged or a defined
 // value. Each case is a separate test: ASan shows each old use after free.
 namespace

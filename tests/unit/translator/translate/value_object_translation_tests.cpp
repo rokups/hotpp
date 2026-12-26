@@ -209,6 +209,48 @@ TEST(ValueObjectTranslation, HeapContainerFieldsAndLocalForms)
     ASSERT_TRUE(r.ok) << r.diagnostics;
 }
 
+// HOT-234: a reference argument of a script call holds its object. A local handle, "this", a value
+// parameter and a native call get no copy.
+TEST(ValueObjectTranslation, ReferenceArgumentHoldsTheObject)
+{
+    const auto body = [](const std::string& call)
+    {
+        const hotc::TranslateResult r = run("class Thing : Counted {\n    public int v = 1;\n}\n"
+                                            "class User : Widget {\n"
+                                            "    public Thing t = new Thing();\n    public int k = 0;\n"
+                                            "    public void Inc(ref int x) { x = x + 1; }\n"
+                                            "    public int Get(in int x) { return x; }\n"
+                                            "    public int Val(int x) { return x; }\n"
+                                            "    public void F(Thing p) { Thing l = t; " + call + " }\n"
+                                            "}\n");
+        EXPECT_TRUE(r.ok) << call << r.diagnostics;
+        return r.cpp;
+    };
+    for (const char* call : {"Inc(t.v);", "Inc(this.t.v);", "Get(t.v);", "Inc(p.v);", "ref var r = l; Inc(r.v);"})
+        EXPECT_TRUE(has(body(call), "hot::held(")) << call;
+    for (const char* call : {"Inc(l.v);", "Inc(k);", "Val(t.v);", "std.max(t.v, k);"})
+        EXPECT_FALSE(has(body(call), "hot::held(")) << call;
+}
+
+// A std::shared_ptr gets a pin. A place behind a std::unique_ptr is outside the element: no guard.
+TEST(ValueObjectTranslation, PlaceThroughASmartPointer)
+{
+    const hotc::TranslateResult r =
+        run("using <memory>; using <vector>;\n"
+            "struct S { public int x = 1; public std.vector<int> list; }\n"
+            "class User : Widget {\n"
+            "    public std.vector<std.shared_ptr<S>> sp;\n"
+            "    public std.vector<std.unique_ptr<S>> up;\n"
+            "    public void F() { ref var a = sp[0].x; a = 1; }\n"
+            "    public void G() { ref var b = up[0].x; b = 1; }\n"
+            "    public void H() { ref var c = up[0].list[1]; c = 1; }\n"
+            "}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "const auto a__pin = hot::index(sp, 0); auto& a = hot::deref(a__pin).x; a = 1;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "auto& b = hot::deref(hot::index(up, 0)).x; b = 1;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "(c) = 1;")) << r.cpp;
+}
+
 // A pin holds a counted pointer: a value object member in the place is no pin target (HOT-159).
 TEST(ValueObjectTranslation, PinSkipsTheValueObject)
 {
@@ -217,10 +259,12 @@ TEST(ValueObjectTranslation, PinSkipsTheValueObject)
                                         "    public Holder h = new Holder();\n"
                                         "    public void Inc(ref int x) { x = x + 1; }\n"
                                         "    public void F() { ref int r = h.pet.v; Inc(r); }\n"
+                                        "    public void G(bool b) { if (b) ref int q = h.pet.v; }\n"
                                         "}\n");
     ASSERT_TRUE(r.ok) << r.diagnostics;
     EXPECT_TRUE(has(r.cpp, "const auto r__pin = h;")) << r.cpp;
     EXPECT_TRUE(has(r.cpp, "(r__pin, \"Holder\"))->pet, \"Pet\"))->v;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "if (b) { const auto q__pin = h; ")) << r.cpp; // one statement in C++ too
 }
 
 // A handle template holds the class: "RefP<Bird>" and "Weak<Bird>" keep "Bird" (HOT-159).

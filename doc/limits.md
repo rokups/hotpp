@@ -15,7 +15,12 @@ This list shows what version 1 does not support.
 - Reload while a worker thread runs script code, in the default `StopTheWorld` mode. The commit waits for the frame boundary. The `EntryCounters` mode allows it (see [Internals](internals.html)).
 - A stored `ref` parameter, `ref` local or `T*`. A borrowed value cannot go to a field. The option `--no-strict-borrowed` makes this a warning for `T*`. A stored `ref` is always an error. See [Borrowing](borrowing.html).
 - A `ref` local is a C++ reference (rule R2 in [Type design](type-design.html#lifetime-of-a-ref)). It has these limits:
-  - The stale rule does not see a change through an alias (another name for the same container or owner). A use after such a change is undefined behavior.
+  - A `ref` to a container element has a run-time guard. The stale rule does not see each change, for example a change through an alias (another name for the same container or owner), a delegate, an override in another file or a destructor. A use after such a change throws `InvalidOperationException`, or it reads the element that is now at the index. The guard covers the element and its value fields (`xs[i].pos.x`). A script handle in the place has a pin, which keeps its object alive. A `std.shared_ptr` in the place has a pin when it is a local, a parameter, a field of a script class, a module variable, an element of a container or the variable of a `foreach`. See [Guard of a ref](borrowing-locals.html#guard-of-a-ref).
+  - These forms have no guard. A use after a change that the stale rule does not see is undefined behavior: an element of a container that a call gives (`ref var r = Items()[0];`, `ref var r = a.First();`), a `ref` in `c ? xs[0] : xs[1]`, `ref var r = *p;`, an element of a `std.vector<bool>`, of a native container that has no `size()` or of a map with a view key (`std.map<std.string_view, T>`). The same applies to a place behind a `std.unique_ptr`, a `T*` or another owner that has no pin (`ref var x = up[0].x;` with `std.vector<std.unique_ptr<S>> up`): it is outside the element. A `std.shared_ptr` that is a field of a struct, a member of a pair or the value of `foreach (ref var (k, v) in m)` has no pin (`ref var x = cells[0].s.x;`, `ref var x = ps[0].second.x;`), because the translator does not know its type. Copy it to a local first (`var s = cells[0].s;`).
+  - A `ref`, `in` or `out` parameter has no guard. `Set(xs[0])`, `Set(r)` and `xs[0].Set()` are undefined behavior when the callee changes `xs` and then uses the parameter or the element. The same applies to a change in the same expression, for example `r.items.push_back(Grow())`.
+  - A reference argument through a handle or a `std.shared_ptr` (`Set(g.V)`) keeps the object alive during the call of a script function or method. A constructor (`new C(g.V)`) and a native function do not: when they release the last handle, they use freed memory. Copy the handle to a local first (`N n = g; Native(n.V);`). An argument through a `std.unique_ptr`, a `T*` or a `std.shared_ptr` without a pin (`Set(cells[0].s.x)`) has no such copy.
+  - The guard does not keep the owner alive when the owner is `this` and the method releases its last handle.
+  - The guard of a view element (`ref var r = span[0];`) sees only the size of the view.
   - A `ref` through a field of a native base class gets no pin: the translator does not know the type of that field.
 - The `readonly` check of a method (see [Method modifiers](classes.html#method-modifiers)) has these limits:
   - A local hides the field of the same name in the whole body. A write of the field outside the scope of the local is not seen. Write `this.n`.
@@ -24,7 +29,7 @@ This list shows what version 1 does not support.
   - An `async` method cannot be `readonly`.
   - A write through a stored result of `find()` or of a similar call (`var it = m.find(1); it.second = 3;`), or through `end()` (`*(xs.end() - 1) = 3;`), is not seen.
 - The stale rule (rule R6 in [Type design](type-design.html#lifetime-of-a-ref)) has these limits:
-  - It does not see a change through an alias. A use after such a change is undefined behavior. The `foreach` guard is the only run-time check. One alias is known: a local of a class with the declaration `A me = this;`, for `me.M()` and for a field `me.items`, until it gets a new value, gets a `ref` or goes to a call. An alias in the body of a called method is not known.
+  - It does not see a change through an alias. The guard of a `ref` to an element gives an exception at the use. A view (`Span<T>`, `std.string_view`) has no such check, so its use is undefined behavior. One alias is known: a local of a class with the declaration `A me = this;`, for `me.M()` and for a field `me.items`, until it gets a new value, gets a `ref` or goes to a call. An alias in the body of a called method is not known.
   - It does not see a change by a delegate that a script parent in another file holds.
   - It sees an override in a class that derives from the class of the body only when that class is in the same file, the change is sure (an assignment to the whole container, or a call that changes a `std` container) and the call has one possible overload.
   - It sees a destructor only at an assignment to a handle of a script class of the same file (`t = null;`), and only its sure changes of module variables. The error also comes when the handle is null or the object has a second owner. The destructor of a native object, of an object in a container and of an object that a called method releases is not seen. A release through a local with an inferred type (`var c = t; c = null;`) is not seen.
@@ -105,7 +110,7 @@ A HotScript program does not crash the process through an invalid access, with t
 
 - A raw `T*` in a local or a parameter, after a native free. A raw `T*` local that an `await` suspends is a compile error until it gets a new value.
 - A native function that stores a `ref`, a `T&` or a view. A view that a lambda or an `async` method keeps.
-- A change of a container through an alias, another method or a free function, while a `ref` or a view uses it. A `foreach` has a run-time guard (`InvalidOperationException`).
+- A change of a container through an alias, another method or a free function, while a view, a `ref` parameter or a `ref` without a guard uses it. A `foreach` and a `ref` local to an element have a run-time guard (`InvalidOperationException`).
 - A `.cpp` script. It has no null, bounds, shift, float cast or `ref` lifetime checks.
 - A container with no bounds check, `a?.back()`, `begin()`, `end()` and `*it`.
 - An implicit float to integer conversion that is out of range.
@@ -128,7 +133,8 @@ The CMake option `HOT_RUNTIME_CHECKS` (macro `HOT_RUNTIME_CHECKS`) removes two c
 | Shift count out of range | `DivideByZeroException` | on | on |
 | `m.at(k)` or a read of `m[k]` on a map with a missing key (each key type) | `KeyNotFoundException` | on | on |
 | Recursion deeper than the call depth limit | `Exception` | on | on |
-| `foreach` change of the container | `Exception` | on | on |
+| `foreach` change of the container | `InvalidOperationException` | on | on |
+| Use of a `ref` or `out` local after a change of its container | `InvalidOperationException` | on | on |
 
 The check of `InvalidCastException` (HOT-129) is not in this table yet.
 

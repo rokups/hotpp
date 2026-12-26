@@ -1022,11 +1022,11 @@ void hot_state_Player::Element(int32_t const i)
 #line 32 "checked_paths_v1.hot"
     HOT_TRACE_LINE();
 #line 32 "checked_paths_v1.hot"
-    auto& r = hot::index(__st->xs, i);
+    HOT_NODEBUG_LOCAL auto __el0 = hot::elem_path<hot::Step::Index>([&]() -> decltype(auto) { return (__st->xs); }, i); auto& r = __el0.ref();
 #line 33 "checked_paths_v1.hot"
     HOT_TRACE_LINE();
 #line 33 "checked_paths_v1.hot"
-    r = 3;
+    __el0(r) = 3;
 #line 34 "checked_paths_v1.hot"
 }
 #line 1033 "checked_paths_v1.hot.cpp"
@@ -1208,11 +1208,11 @@ int32_t hot_state_Player::PathLoops(hot::In<std::vector<std::vector<int32_t>>> _
 #line 58 "checked_paths_v1.hot"
     HOT_TRACE_LINE();
 #line 58 "checked_paths_v1.hot"
-    auto& row = hot::index(rows, 0);
+    HOT_NODEBUG_LOCAL auto __el0 = hot::elem<hot::Step::Index>(rows, 0); auto& row = __el0.ref();
 #line 59 "checked_paths_v1.hot"
     HOT_TRACE_LINE();
 #line 59 "checked_paths_v1.hot"
-    for (auto __it0 = hot::iter(row); __it0.next();) { auto x = __it0.current(); { HOT_TRACE_LINE(); sum += x; } }
+    for (auto __it1 = hot::iter_path([&]() -> decltype(auto) { return (__el0(row)); }); __it1.next();) { auto x = __it1.current(); { HOT_TRACE_LINE(); sum += x; } }
 #line 60 "checked_paths_v1.hot"
     HOT_TRACE_LINE();
 #line 60 "checked_paths_v1.hot"
@@ -1220,15 +1220,15 @@ int32_t hot_state_Player::PathLoops(hot::In<std::vector<std::vector<int32_t>>> _
 #line 61 "checked_paths_v1.hot"
     HOT_TRACE_LINE();
 #line 61 "checked_paths_v1.hot"
-    for (auto __it1 = hot::iter(s); __it1.next();) { auto x = __it1.current(); { HOT_TRACE_LINE(); sum += x; } }
+    for (auto __it2 = hot::iter(s); __it2.next();) { auto x = __it2.current(); { HOT_TRACE_LINE(); sum += x; } }
 #line 62 "checked_paths_v1.hot"
     HOT_TRACE_LINE();
 #line 62 "checked_paths_v1.hot"
-    for (auto __it2 = hot::iter(rows); __it2.next();) { { HOT_TRACE_LINE(); for (auto __it3 = hot::iter_path([&]() -> decltype(auto) { return (__it2.ref()); }); __it3.next();) { auto y = __it3.current(); { HOT_TRACE_LINE(); sum += y; } } } }
+    for (auto __it3 = hot::iter(rows); __it3.next();) { { HOT_TRACE_LINE(); for (auto __it4 = hot::iter_path([&]() -> decltype(auto) { return (__it3.ref()); }); __it4.next();) { auto y = __it4.current(); { HOT_TRACE_LINE(); sum += y; } } } }
 #line 63 "checked_paths_v1.hot"
     HOT_TRACE_LINE();
 #line 63 "checked_paths_v1.hot"
-    for (auto __it4 = hot::iter_root(std::shared_ptr<Q>(Q__new_shared()), [&](auto& __it4_root) -> decltype(auto) { return (state_of(hot::shell_of<Q_Shell>(__it4_root, "Q"))->items); }); __it4.next();) { auto x = __it4.current(); { HOT_TRACE_LINE(); sum += x; } }
+    for (auto __it5 = hot::iter_root(std::shared_ptr<Q>(Q__new_shared()), [&](auto& __it5_root) -> decltype(auto) { return (state_of(hot::shell_of<Q_Shell>(__it5_root, "Q"))->items); }); __it5.next();) { auto x = __it5.current(); { HOT_TRACE_LINE(); sum += x; } }
 #line 64 "checked_paths_v1.hot"
     HOT_TRACE_LINE();
 #line 64 "checked_paths_v1.hot"

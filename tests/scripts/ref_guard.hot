@@ -1,0 +1,108 @@
+// The guard of a "ref" local (hot::Elem). Each method changes the container through a name that the
+// stale rule does not know. "log" has the value, or "!" for InvalidOperationException.
+using "Actor.h"; using <vector>; using <deque>; using <list>; using <map>; using <unordered_map>; using <string>; using <functional>; using <utility>;
+struct P { public int x = 1; public int[3] c; public std.vector<int> list = [7, 8]; }
+std.vector<int> pool = [5, 6];
+Bag? cur = null;
+Grid? curg = null;
+class Bomb { ~Bomb() { pool.clear(); pool.shrink_to_fit(); } }
+class Bag {
+    public std.vector<int> items = [1, 2, 3];
+    public Bag? self = null;
+    public std.function<void()> done;
+    public std.vector<Bomb> bombs;
+    public void Wipe() { items.clear(); items.shrink_to_fit(); }
+    public int SameParam(Bag o) { ref var r = items[0]; o.Wipe(); return r; }
+    public int SameField() { ref var r = items[0]; self.Wipe(); return r; }
+    public int Free() { ref var r = items[0]; wipe(self); return r; }
+    public int Stored() { ref var r = items[0]; self.done(); return r; }
+    public int Dtor() { bombs.push_back(new Bomb()); ref var r = pool[0]; bombs.clear(); return r; }
+    public void Write() { ref var r = items[0]; self.Wipe(); r = 9; }
+    public int Front() { ref var r = items.front(); self.Wipe(); return r; }
+    public int Back() { ref var r = items.back(); self.Wipe(); return r; }
+    public int At() { ref var r = items.at(1); self.Wipe(); return r; }
+    public int Out() { out var r = items[1]; self.Wipe(); return r; }
+    public int Typed() { ref int r = items[1]; self.Wipe(); return r; }
+    public int Loop() { int n = 0; while (n < 2) { ref var r = items[n]; r += 10; n++; } return items[0] + items[1]; }
+    public int Switch(int n) { switch (n) { case 3: ref var r = items[0]; self.Wipe(); return r; } return 0; }
+    public int Try() { try { ref var r = items[0]; self.Wipe(); return r; } catch (InvalidOperationException e) { return -1; } }
+    public ref int First() { ref var r = items[0]; return r; }
+}
+void wipe(Bag b) { b.Wipe(); }
+class Grid {
+    public std.vector<std.vector<int>> g = [[1, 2], [3]];
+    public std.vector<P> ps = [new P(), new P()];
+    public std.map<std.string, P> m = ["a": new P(), "b": new P()];
+    public std.unordered_map<int, int> um = [1: 10];
+    public std.list<int> li = [1, 2];
+    public std.deque<int> dq = [1, 2, 3];
+    public std.vector<std.pair<int, int>> prs;
+    public Grid? self = null;
+    public void Push() { for (int i = 0; i < 500; i++) { li.push_front(0); li.push_back(0); dq.push_front(0); dq.push_back(0); } }
+    public void More() { prs.reserve(100); }
+    public int List() { ref var r = li.front(); self.Push(); r = 5; int n = 0; foreach (var x in dq) { n += x; } return n + li.front(); }
+    public int ListSum() { ref var r = li.back(); self.Push(); r = 5; return r; }
+    public int Deque() { ref var r = dq[1]; self.Push(); r = 5; int n = 0; foreach (var x in dq) { n += x; } return n; }
+    public int Pair() { prs.push_back(std.make_pair(1, 2)); ref var (a, b) = prs[0]; a = 4; b += a; int n = prs[0].first + prs[0].second; self.More(); b = 3; return n + prs[0].second; }
+    public int PairGone() { prs.push_back(std.make_pair(1, 2)); ref var (a, b) = prs[0]; self.Clear(); return a + b; }
+    public int Bind() { foreach (var (k, v) in m) { ref var r = v.list[0]; return r; } return 0; }
+    public void Grow() { std.vector<int> e = [4]; for (int i = 0; i < 100; i++) { g.push_back(e); } }
+    public void Clear() { g.clear(); ps.clear(); m.clear(); prs.clear(); }
+    public void Reserve() { ps.reserve(1000); }
+    public void Fill() { for (int i = 2; i < 500; i++) { um[i] = i; } }
+    public int Nested() { ref var r = g[0][1]; self.Grow(); return r; }
+    public int Tail() { ref var r = ps[1].x; self.Clear(); return r; }
+    public int MapTail() { ref var r = m["a"].list[1]; self.Clear(); return r; }
+    public int RefRef() { ref var r = ps[1]; ref var q = r.x; self.Clear(); return q; }
+    public int LoopRef() { foreach (ref var p in ps) { ref var q = p.x; self.Clear(); return q; } return 0; }
+    public int Kept() { ref var r = ps[1].x; self.Reserve(); r = 42; return ps[1].x; }
+    public int Index() { int i = 1; ref var r = ps[i].x; i = 0; r = 43; return ps[1].x; }
+    public int MapKept() { ref var r = um[1]; self.Fill(); r += 1; return um[1]; }
+    public int Whole() { ref var r = ps[0]; r.x = 5; r.c[1] = 6; r.list.push_back(9); return r.x + r.c[1] + ps[0].list[2]; }
+}
+class Player : Actor {
+    public std.string log;
+    public std.string Log() { return log; }
+    private void Run(std.string name, std.function<int()> f) {
+        try { int v = f(); log += $"{name}={v};"; } catch (InvalidOperationException e) { log += $"{name}=!;"; }
+        if (cur != null) { cur.self = null; cur.done = null; cur = null; } // end the cycles
+        if (curg != null) { curg.self = null; curg = null; }
+    }
+    private Bag Fresh() { Bag b = new Bag(); b.self = b; cur = b; b.done = () => { cur.Wipe(); }; pool.clear(); pool.push_back(5); return b; }
+    private Grid FreshGrid() { Grid g = new Grid(); g.self = g; curg = g; return g; }
+    public override void Tick(float dt) {
+        log = "";
+        Bag other = new Bag();
+        Run("other", () => { Bag b = Fresh(); return b.SameParam(other); });
+        Run("param", () => { Bag b = Fresh(); return b.SameParam(b); });
+        Run("field", () => { Bag b = Fresh(); return b.SameField(); });
+        Run("free", () => { Bag b = Fresh(); return b.Free(); });
+        Run("stored", () => { Bag b = Fresh(); return b.Stored(); });
+        Run("dtor", () => { Bag b = Fresh(); return b.Dtor(); });
+        Run("write", () => { Bag b = Fresh(); b.Write(); return 0; });
+        Run("front", () => { Bag b = Fresh(); return b.Front(); });
+        Run("back", () => { Bag b = Fresh(); return b.Back(); });
+        Run("at", () => { Bag b = Fresh(); return b.At(); });
+        Run("out", () => { Bag b = Fresh(); return b.Out(); });
+        Run("typed", () => { Bag b = Fresh(); return b.Typed(); });
+        Run("ret", () => { Bag b = Fresh(); b.First() = 7; return b.items[0]; });
+        Run("nested", () => { Grid g = FreshGrid(); return g.Nested(); });
+        Run("tail", () => { Grid g = FreshGrid(); return g.Tail(); });
+        Run("maptail", () => { Grid g = FreshGrid(); return g.MapTail(); });
+        Run("refref", () => { Grid g = FreshGrid(); return g.RefRef(); });
+        Run("loopref", () => { Grid g = FreshGrid(); return g.LoopRef(); });
+        Run("kept", () => { Grid g = FreshGrid(); return g.Kept(); });
+        Run("index", () => { Grid g = FreshGrid(); return g.Index(); });
+        Run("mapkept", () => { Grid g = FreshGrid(); return g.MapKept(); });
+        Run("whole", () => { Grid g = FreshGrid(); return g.Whole(); });
+        Run("loop", () => { Bag b = Fresh(); return b.Loop(); });
+        Run("switch", () => { Bag b = Fresh(); return b.Switch(3); });
+        Run("try", () => { Bag b = Fresh(); return b.Try(); });
+        Run("list", () => { Grid g = FreshGrid(); return g.List(); });
+        Run("listsum", () => { Grid g = FreshGrid(); return g.ListSum(); });
+        Run("deque", () => { Grid g = FreshGrid(); return g.Deque(); });
+        Run("pair", () => { Grid g = FreshGrid(); return g.Pair(); });
+        Run("pairgone", () => { Grid g = FreshGrid(); return g.PairGone(); });
+        Run("bind", () => { Grid g = FreshGrid(); return g.Bind(); });
+    }
+}

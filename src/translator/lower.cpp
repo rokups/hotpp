@@ -1080,8 +1080,20 @@ struct Lowerer
         const ClassDef* d = class_named(t);
         return (d && !d->is_value) || is_handle_optional(t) || iface_named(t) || is_type_text(t)
                 || !container_element_type(t).empty() || is_value_object(t)
+                || (shared_elements && strong_handle_text(t))
             ? t
-                                                                                                              : std::string();
+            : std::string();
+    }
+
+    // The type of a borrowed place or a local, also for an element "std.shared_ptr<T>". "type_of" gives
+    // no type for such an element: a type there changes when a call reads its receiver (HOT-210).
+    mutable bool shared_elements = false;
+    std::string place_type(const Expr& e) const
+    {
+        const bool old = std::exchange(shared_elements, true);
+        std::string t = type_of(e);
+        shared_elements = old;
+        return t;
     }
 
     // ---- script interfaces (design 41b)
@@ -6693,6 +6705,7 @@ struct Lowerer
                     return;
                 }
             }
+            hold_ref_args(*c);
             if (element_call(x))
                 return lower_element_call(e, discard);
             cpp_attr_use(*c, discard);
@@ -7532,10 +7545,10 @@ struct Lowerer
         // shortcut: a native base field has no type here ("this.held"), so it gets no pin; add the
         // native field types to RCtx when a game needs a borrow through one.
         // A value object is no counted pointer: the pin goes to the pointer before it (HOT-159).
-        std::string t = type_of(e);
+        std::string t = place_type(e);
         if (is_handle_optional(t)) // a "C?" holds the same counted pointer as a "C"
             t.pop_back();
-        return !is_value_object(t) && counted_text(t);
+        return !is_value_object(t) && (counted_text(t) || strong_handle_text(t));
     }
     // Design 06, "Pin": a borrow of the place "e" through a counted pointer holds a strong copy of
     // the deepest such pointer for its scope. The copy goes into "pre" as "const auto <pin> = p;"
@@ -7599,7 +7612,7 @@ struct Lowerer
         }
         if (!sub)
             return;
-        const std::string t = type_of(*sub);
+        const std::string t = place_type(*sub);
         const auto* bare = std::get_if<NameExpr>(&sub->v);
         const bool member = bare && bare->parts.size() == 1 && !cx.locals.count(bare->parts[0])
             && !is_module_var(bare->parts[0]) && is_this_member(bare->parts[0]);
@@ -7614,6 +7627,36 @@ struct Lowerer
         st->v = std::move(c);
         pre.push_back(std::move(st));
         declare(pin, t);
+    }
+
+    // A script call "Set(g.V)" with a reference parameter: the callee can release "g". The argument
+    // names a copy of the handle, "hot::held(g)", which lives to the end of the full expression.
+    // shortcut: a native call and a constructor get no copy; add them when a script needs it.
+    void hold_ref_args(CallExpr& c)
+    {
+        const auto* name = c.callee ? std::get_if<NameExpr>(&c.callee->v) : nullptr;
+        const std::optional<NameExpr> written = name ? std::optional<NameExpr>(*name) : std::nullopt;
+        const Method* fn = callee_method(c);
+        if (written) // callee_method makes a chain of members of "a.b"
+            c.callee = make_expr(NameExpr(*written));
+        const auto by_ref = [](const auto& p) { return !p.type.empty() && p.type.back() == '&'; };
+        const auto refs = fn ? std::count_if(fn->params.begin(), fn->params.end(), by_ref) : 0;
+        for (size_t i = 0; fn && i < c.args.size() && i < fn->params.size(); ++i)
+        {
+            std::vector<StmtP> pre;
+            if (!by_ref(fn->params[i]) || !c.args[i] || !weak_root(*c.args[i]).empty())
+                continue;
+            pin_place(c.args[i], std::string(), pre, c.pos);
+            if (pre.empty())
+                continue;
+            const auto& pin = std::get<VarDeclStmt>(pre[0]->v);
+            const auto* n = std::get_if<NameExpr>(&pin.init->v);
+            // Only a by-value local holds the handle for the call. A "ref" local, a loop variable, a
+            // parameter and a local that a lambda or another argument changes refer to a handle that can go.
+            const bool local = n && n->parts.size() == 1 && refs == 1 && cx.plain_locals.count(n->parts[0])
+                && !cx.path_names.count(n->parts[0]) && !cx.cell_locals.count(n->parts[0]);
+            cx.path_names[pin.name] = local ? print(*pin.init) : "hot::held(" + print(*pin.init) + ")";
+        }
     }
 
     // "enumerate" or "range" for a call of the global helper, else empty.
@@ -7644,6 +7687,105 @@ struct Lowerer
         if (const auto* m = std::get_if<MemberExpr>(&r.v))
             return m->obj && std::holds_alternative<ThisExpr>(m->obj->v);
         return std::holds_alternative<CallExpr>(r.v);
+    }
+
+    // True when a member of "x" is outside the place that holds "x": a handle, "T*", a unique_ptr.
+    bool owner_object(Expr& x)
+    {
+        const std::string t = object_text(x);
+        const size_t at = t.find("unique_ptr<");
+        return handle_object(x) || (at != std::string::npos && t.find('<') > at);
+    }
+
+    // True when the place "e" of a "ref" local can have the guard hot::Elem (foreach.h): members,
+    // elements and at the root a name or "this". "step" is set for an element step, and for a root
+    // that has a guard. A call at the root, a property and "*p" have no guard. A place behind an
+    // owner in the last element is not a part of the element, so a guard would check nothing.
+    bool element_place(ExprP& e, bool& step)
+    {
+        member_chain(e);
+        if (auto* p = std::get_if<ParenExpr>(&e->v))
+            return element_place(p->inner, step);
+        if (auto* m = std::get_if<MemberExpr>(&e->v))
+            return m->obj && !m->safe && !getter(*m) && (step || !owner_object(*m->obj)) && element_place(m->obj, step);
+        MemberExpr* am = element_access(*e);
+        if (auto* ix = std::get_if<IndexExpr>(&e->v); ix || am)
+        {
+            step = true;
+            return element_place(ix ? ix->obj : am->obj, step);
+        }
+        if (const auto* n = std::get_if<NameExpr>(&e->v))
+        {
+            step = step || (n->parts.size() == 1 && cx.path_names.count(n->parts[0]));
+            return pure_value(*e);
+        }
+        return std::holds_alternative<ThisExpr>(e->v) || std::holds_alternative<RawExpr>(e->v);
+    }
+
+    // Takes each element step out of the lowered place "e" into a guard, the inner container first.
+    // The place keeps "<guard>.ref()". A root that has a guard gets one with the step "Same".
+    void take_steps(ExprP& e, std::vector<ast::ElemGuard>& out, uint32_t pos)
+    {
+        ast::ElemGuard g;
+        ExprP* obj = nullptr;
+        if (auto* p = std::get_if<ParenExpr>(&e->v))
+            return take_steps(p->inner, out, pos);
+        if (auto* m = std::get_if<MemberExpr>(&e->v))
+            return take_steps(m->obj, out, pos);
+        if (auto* ix = std::get_if<IndexExpr>(&e->v))
+        {
+            g.step = "Index";
+            obj = &ix->obj;
+            g.key = std::move(ix->index);
+        }
+        else if (auto* c = std::get_if<CallExpr>(&e->v); c && std::holds_alternative<MemberExpr>(c->callee->v))
+        { // "hot::deref(xs).at(i)": the type of "xs" is not known
+            auto& cm = std::get<MemberExpr>(c->callee->v);
+            g.step = cm.name == "at" ? "At" : cm.name == "front" ? "Front" : "Back";
+            obj = &cm.obj;
+            if (!c->args.empty())
+                g.key = std::move(c->args[0]);
+        }
+        else if (c && !c->args.empty())
+        {
+            const auto* fn = std::get_if<RawExpr>(&c->callee->v);
+            const std::string t = fn ? fn->text : std::string();
+            g.step = t == "hot::at" ? "At" : t == "hot::front" ? "Front" : t == "hot::back" ? "Back" : "";
+            if (g.step.empty()) // "hot::deref(x)"
+                return take_steps(c->args[0], out, pos);
+            obj = &c->args[0];
+            if (c->args.size() > 1)
+                g.key = std::move(c->args[1]);
+        }
+        else if (const auto* n = std::get_if<NameExpr>(&e->v); n && !n->emit_as.empty())
+        {
+            g.step = "Same";
+            obj = &e;
+        }
+        if (!obj)
+            return;
+        if (g.step != "Same")
+            take_steps(*obj, out, pos);
+        g.container = std::move(*obj);
+        const auto* root = std::get_if<NameExpr>(&g.container->v);
+        g.path = !root || !root->emit_as.empty();
+        if (g.path)
+            g.captures = binding_captures(bindings, print(*g.container), true);
+        g.name = "__el" + std::to_string(safe_count++);
+        e = raw(g.name + ".ref()", pos);
+        out.push_back(std::move(g));
+    }
+
+    // The lowered "ref" local "d" names a container element: each use of the local goes through the guard.
+    void guard_element(VarDeclStmt& d)
+    {
+        take_steps(d.init, d.guards, pos_of(*d.init));
+        if (d.guards.empty())
+            return;
+        for (const std::string& n : d.names)
+            cx.path_names[n] = d.guards.back().name + "(" + n + ")";
+        if (d.names.empty())
+            cx.path_names[d.name] = d.guards.back().name + "(" + d.name + ")";
     }
 
     // The call or the "new" at the root of a member or index chain, with one step or more above
@@ -8322,11 +8464,15 @@ struct Lowerer
             // A view local is a borrow too (design 05): "Span<int> s = a.xs;" pins "a".
             if ((d->is_ref || view_tree(d->type_tree)) && d->init && weak_root(*d->init).empty())
                 pin_place(d->init, d->name, d->pre, d->pos);
+            bool guarded = false;
+            guarded = d->is_ref && d->init && element_place(d->init, guarded) && guarded;
             if (!d->names.empty())
             { // a structured binding: the names are plain locals
                 for (const std::string& n : d->names)
                     declare(n, std::string());
                 expr(d->init);
+                if (guarded)
+                    guard_element(*d);
                 bindings.insert(bindings.end(), d->names.begin(), d->names.end());
                 return;
             }
@@ -8338,7 +8484,7 @@ struct Lowerer
             const bool fn_local = d->type.empty() && d->init ? is_function_expr(*d->init)
                                                              : is_entry(StdTypes::Function, d->type_tree);
             if (t.empty() && d->init)
-                t = type_of(*d->init); // "var x = new C()"
+                t = place_type(*d->init); // "var x = new C()"
             // "C x" and "var x = valueExpr" hold a hot::Value. "var x = valueExpr" copies it.
             bool value_local = false;
             if (d->type.empty() && d->init && !d->is_ref && std::holds_alternative<NullExpr>(d->init->v))
@@ -8426,6 +8572,8 @@ struct Lowerer
                         ? cx.types->cpp_storage("$" + object_type(d->type), TypeModel::StorageUse::Local)
                         : cx.types->value_storage(object_type(d->type));
                 expr(d->init);
+                if (guarded)
+                    guard_element(*d);
                 return;
             }
             if (d->weak)
@@ -8452,6 +8600,8 @@ struct Lowerer
             else if (cx.types && !d->type.empty())
                 d->type = cpp_type(d->type, TypeModel::StorageUse::Local, d->pos);
             expr(d->init);
+            if (guarded)
+                guard_element(*d);
         }
         else if (auto* i = std::get_if<IfStmt>(&x.v))
         {
@@ -8504,6 +8654,9 @@ struct Lowerer
             std::string elem;
             if (fo->range && fo->name.size())
                 elem = element_type(type_of(*fo->range), true);
+            if (fo->range && fo->name.size())
+                if (const std::string el = container_element_type(type_of(*fo->range), true); strong_handle_text(el))
+                    elem = el;
             if (elem.empty() && fo->range && fo->name.size() && fo->type.empty())
                 elem = map_pair_type(type_of(*fo->range)); // the pair of a map loop
             if (!fo->type.empty())

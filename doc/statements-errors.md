@@ -148,6 +148,7 @@ Each row shows how HotScript stops one cause of a crash. The mechanism is a comp
 | Dangling view: a return of a local owner, a view field | Compile error | None | golden `106`, `107` |
 | Span local used after a shape change of the owner | Compile error at the use | None | `CheckedPaths`, `Stale` tests |
 | Container change in `foreach` | Runtime, always on | `InvalidOperationException` | `ForeachContainerChangeThrowsContainerChanged`; `foreach_tests.cpp` |
+| Container change while a `ref` or `out` local names an element | Runtime, always on | `InvalidOperationException` | `RefGuardThrowsAfterAContainerChange`; `Elem.*` in `foreach_tests.cpp` |
 | Use after reload | A handle stays valid. A task of the old code is cancelled. | `TaskReloadCanceledException` | `AsyncHost.ReloadCancelsTheSuspendedTask`; `TaskReload.*`; `CheckedPtrFieldKeepsItsTargetAcrossReload` |
 | Use after a native free | `CheckedPtr` and handles are checked. A raw `T*` is unchecked. | `NullReferenceException` | `CheckedPtrFieldReadsNullAfterTheTargetDies` |
 | Integer divide or modulo by zero | Runtime, always on | `DivideByZeroException` | `IntegerDivideAndModuloAreChecked`; `arith_tests.cpp` |

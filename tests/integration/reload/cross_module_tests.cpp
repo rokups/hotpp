@@ -239,6 +239,78 @@ TEST_P(FamilyTests, FamilyOverTwoUnitsNewAndIs)
     EXPECT_EQ(*fld<int>(s, "made_power"), 12);
 }
 
+// HOT-234: a "ref" local and a change that the stale rule does not see: a lambda that a method of the
+// parent unit runs, and an override of another file.
+TEST_P(FamilyTests, RefGuardSeesAChangeThroughAnotherFile)
+{
+    const std::string parent = R"(
+using "Actor.h"; using <functional>;
+class Parent {
+    public void Each(std.function<void()> f) { f(); }
+    public virtual void Hit() { }
+}
+)";
+    const std::string child = R"(
+using "Actor.h"; using "parent.hot"; using <vector>; using <functional>;
+class Child : Parent {
+    public std.vector<int> mine = [1, 2];
+    public Parent? me = null; // the same object, through the parent type
+    public override void Hit() { mine.clear(); mine.shrink_to_fit(); }
+    public int Lambda() { ref var r = mine[0]; me.Each(() => { mine.clear(); mine.shrink_to_fit(); }); return r; }
+    public int Over() { ref var r = mine[0]; me.Hit(); return r; }
+}
+// No override of its own writes "mine", so the stale rule sees nothing.
+class Quiet : Parent {
+    public std.vector<int> mine = [1, 2];
+    public int Direct() { ref var r = mine[0]; Each(() => { mine.clear(); mine.shrink_to_fit(); }); return r; }
+}
+class Runner : Actor {
+    public std.string log;
+    public override void Tick(float dt) {
+        log = "";
+        Child c = new Child();
+        c.me = c;
+        try { log += $"direct={new Quiet().Direct()};"; } catch (InvalidOperationException e) { log += "direct=!;"; }
+        try { log += $"lambda={c.Lambda()};"; } catch (InvalidOperationException e) { log += "lambda=!;"; }
+        c.mine.push_back(1);
+        try { log += $"over={c.Over()};"; } catch (InvalidOperationException e) { log += "over=!;"; }
+        c.me = null; // end the cycle
+    }
+}
+)";
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s,
+        batch_of(build("parent.hot", parent, {}, 1), build("child.hot", child, {{"parent.hot", parent}}, 1)), "Runner"));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*hot::field_ptr<std::string>(s.inst.shell, "log"), "direct=!;lambda=!;over=!;");
+}
+TEST_P(FamilyTests, RefGuardSeesAnOverrideOfAnotherFile)
+{
+    const std::string parent = R"(
+using "Actor.h"; using <vector>;
+class VBase : Actor {
+    protected std.vector<int> items = [1, 2];
+    public std.string log;
+    public virtual void Hit() { }
+    public int F() { ref var r = items[0]; Hit(); return r; }
+    public override void Tick(float dt) {
+        log = "";
+        try { log += $"virt={F()};"; } catch (InvalidOperationException e) { log += "virt=!;"; }
+    }
+}
+)";
+    const std::string child = R"(
+using "Actor.h"; using "virt_parent.hot"; using <vector>;
+class VKid : VBase { public override void Hit() { items.clear(); items.shrink_to_fit(); } }
+)";
+    Session s;
+    ASSERT_NO_FATAL_FAILURE(start(s,
+        batch_of(build("virt_parent.hot", parent, {}, 1), build("virt_child.hot", child, {{"virt_parent.hot", parent}}, 1)),
+        "VKid"));
+    s.world.Tick(kDt);
+    EXPECT_EQ(*hot::field_ptr<std::string>(s.inst.shell, "log"), "virt=!;");
+}
+
 // A script interface of an imported unit. Both units load. The importer implements the interface
 // and calls it. Each unit has its own copy of the interface helpers.
 TEST_P(FamilyTests, ScriptInterfaceOfAnImportedUnit)
