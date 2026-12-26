@@ -7331,7 +7331,9 @@ struct Lowerer
         // shortcut: a native base field has no type here ("this.held"), so it gets no pin; add the
         // native field types to RCtx when a game needs a borrow through one.
         // A value object is no counted pointer: the pin goes to the pointer before it (HOT-159).
-        const std::string t = type_of(e);
+        std::string t = type_of(e);
+        if (is_handle_optional(t)) // a "C?" holds the same counted pointer as a "C"
+            t.pop_back();
         return !is_value_object(t) && counted_text(t);
     }
     // Design 06, "Pin": a borrow of the place "e" through a counted pointer holds a strong copy of
