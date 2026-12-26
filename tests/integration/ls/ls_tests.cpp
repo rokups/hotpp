@@ -12822,66 +12822,158 @@ TEST(LanguageServer, CompletionInATextThatIsBrokenAtTheOpenListsTheBaseMembers)
     }
 }
 
-#ifndef _WIN32
-// HOT-248: the index of clangd has no names of the preamble yet (a slow machine). The list is not complete until it
-// has.
-TEST(LanguageServer, CompletionIsIncompleteUntilTheIndexHasThePreamble)
+// HOT-246: a close brace is missing after the word, so a cut drops the declarations after it. The server keeps the
+// shell header then: a new header at each request needs a new preamble. Limit: the list has no native members.
+TEST(LanguageServer, CompletionWithAMissingBraceKeepsTheShellHeader)
 {
     REQUIRE_CLANGD();
+    const EnvGuard split("HOT_LS_SPLIT_SHELL", "1");
+    const EnvGuard stable("HOT_LS_STABLE_SHELL", "1");
+    TempDir shells;
+    const EnvGuard dir_env("HOT_LS_SHELL_DIR", shells.path().string());
+    const auto script = [](const std::string& body)
+    {
+        return "using \"base.hot\";\nclass Hero : Base {\n    public void run() {\n        int a = 1;\n        " + body
+            + "\n    }\n    public int F() { return 2; }\n}\nclass After { public int x = 1; }\n";
+    };
+    Session s(true, script("a = 2;"), nullptr, nullptr, {{"base.hot", kThisBase}});
+    // The times of the shell headers. The server writes a new file for each change.
+    const auto headers = [&]
+    {
+        std::map<std::string, std::filesystem::file_time_type> out;
+        for (const auto& e : std::filesystem::recursive_directory_iterator(shells.path()))
+            if (e.is_regular_file())
+                out[e.path().string()] = e.last_write_time();
+        return out;
+    };
+    s.client->request("hot/indexStats", json::object()); // the valid text is in clangd
+    auto last = headers();
+    ASSERT_FALSE(last.empty());
+    const std::string line = "        if (a > 0) { Mo";
+    // The analysis of the C++ headers in the background can write the header one time. A cut that writes it does so at
+    // each request, so no two requests see the same file.
+    bool same = false;
+    for (int i = 0; i < 10 && !same; ++i)
+    {
+        s.client->change(s.uri, 2 + i, script("if (a > 0) { Mo" + std::string(static_cast<size_t>(i), ' ')));
+        const json r = s.client->request_complete(doc_pos(s.uri, 4, static_cast<int>(line.size())));
+        ASSERT_TRUE(r.contains("result")) << r.dump();
+        const auto now = headers();
+        same = now == last;
+        last = now;
+    }
+    EXPECT_TRUE(same) << "each request writes the shell header";
+}
+
+#ifndef _WIN32
+// HOT-248: an early answer of clangd (a slow machine). A proxy changes the answers until the file "gate" is there.
+// "index": the index has no names of the preamble. "members": the list with the members of the base is empty.
+// "shell": the import changes, and the new preamble needs more time than the hold (HOT-52).
+// The list is not complete before the gate, and it is complete with the member "Move" after it.
+void expect_no_final_early_list(const std::string& mode)
+{
     if (std::system("python3 -c \"\" >/dev/null 2>&1") != 0)
         GTEST_SKIP() << "python3 is not installed";
     TempDir tools;
     const std::string gate = (tools.path() / "gate").string();
-    const std::string proxy = (tools.path() / "late_index.py").string();
+    const std::string proxy = (tools.path() / "early_clangd.py").string();
     write_file(proxy,
-        "import os, subprocess, sys\n"
-        "p = subprocess.Popen(sys.argv[2:], stdin=subprocess.PIPE)\n"
-        "src = sys.stdin.buffer\n"
-        "while True:\n"
-        "    head = b''\n"
-        "    while not head.endswith(b'\\r\\n\\r\\n'):\n"
-        "        c = src.read(1)\n"
-        "        if not c:\n"
-        "            p.stdin.close()\n"
-        "            p.wait()\n"
-        "            sys.exit(0)\n"
-        "        head += c\n"
-        "    size = 0\n"
-        "    for line in head.split(b'\\r\\n'):\n"
-        "        if line.lower().startswith(b'content-length:'):\n"
-        "            size = int(line.split(b':')[1])\n"
-        "    body = src.read(size)\n"
-        "    if b'\"workspace/symbol\"' in body and not os.path.exists(sys.argv[1]):\n"
-        "        body = body.replace(b'ShellBase', b'NoSuchOne')\n" // the same length
-        "    p.stdin.write(head + body)\n"
-        "    p.stdin.flush()\n");
-    const std::string clangd = (tools.path() / "late_clangd").string();
-    write_file(clangd, "#!/bin/sh\nexec python3 '" + proxy + "' '" + gate + "' '" HOT_CLANGD_PATH "' \"$@\"\n");
+        "import json, os, subprocess, sys, threading\n"
+        "gate, mode = sys.argv[1:3]\n"
+        "p = subprocess.Popen(sys.argv[3:], stdin=subprocess.PIPE, stdout=subprocess.PIPE)\n"
+        "def copy(src, dst, change):\n"
+        "    while True:\n"
+        "        head = b''\n"
+        "        while not head.endswith(b'\\r\\n\\r\\n'):\n"
+        "            c = src.read(1)\n"
+        "            if not c:\n"
+        "                dst.close()\n"
+        "                return\n"
+        "            head += c\n"
+        "        size = 0\n"
+        "        for line in head.split(b'\\r\\n'):\n"
+        "            if line.lower().startswith(b'content-length:'):\n"
+        "                size = int(line.split(b':')[1])\n"
+        "        body = src.read(size)\n"
+        "        if not os.path.exists(gate):\n"
+        "            body = change(body)\n"
+        "        dst.write(b'Content-Length: %d\\r\\n\\r\\n' % len(body) + body)\n"
+        "        dst.flush()\n"
+        "def index(body):\n"
+        "    return body.replace(b'ShellBase', b'NoSuchOne') if b'\"workspace/symbol\"' in body else body\n"
+        "def shell(body):\n"
+        "    return body.replace(b'\"Hot_Shell_', b'\"No_Such_') if b'\"workspace/symbol\"' in body else body\n"
+        "def members(body):\n"
+        "    if b'\"Move\"' not in body:\n"
+        "        return body\n"
+        "    m = json.loads(body)\n"
+        "    if 'result' in m:\n"
+        "        m['result'] = {'isIncomplete': False, 'items': []}\n"
+        "    return json.dumps(m).encode()\n"
+        "def same(body):\n"
+        "    return body\n"
+        "out = (p.stdout, sys.stdout.buffer, members if mode == 'members' else same)\n"
+        "threading.Thread(target=copy, args=out, daemon=True).start()\n"
+        "copy(sys.stdin.buffer, p.stdin, {'index': index, 'shell': shell}.get(mode, same))\n"
+        "p.wait()\n");
+    const std::string clangd = (tools.path() / "early_clangd").string();
+    write_file(
+        clangd, "#!/bin/sh\nexec python3 '" + proxy + "' '" + gate + "' '" + mode + "' '" HOT_CLANGD_PATH "' \"$@\"\n");
     std::filesystem::permissions(clangd, std::filesystem::perms::owner_all, std::filesystem::perm_options::add);
+    const EnvGuard cache("HOT_LS_THIS_CACHE", "1");
     TempDir dir;
     hot::ls::ServerOptions o = options(dir, true);
     o.clangd = clangd;
     Session s(true, this_script("Base", "Mo", 1), &o, nullptr, {{"base.hot", kThisBase}});
-    const auto incomplete = [&]
+    const auto ask = [&]
+    { return s.client->request("textDocument/completion", doc_pos(s.uri, 5, 10)).value("result", json::object()); };
+    int early = 20;
+    if (mode == "shell")
     {
-        const json r = s.client->request("textDocument/completion", doc_pos(s.uri, 5, 10));
-        EXPECT_TRUE(r.contains("result")) << r.dump();
-        return r.value("result", json::object()).value("isIncomplete", false);
-    };
-    for (int i = 0; i < 20; ++i)
+        ASSERT_FALSE(s.client->request_complete(doc_pos(s.uri, 5, 10))["result"].value("isIncomplete", true));
+        write_file(s.dir.path() / "base.hot",
+            "using \"Actor.h\";\nusing \"Damageable.h\";\nclass Base : Actor, ITagged { }\n");
+        s.client->change(s.uri, 2, this_script("Base", "Mo", 2));
+        early += hot::ls::kShellHoldMs / 250; // some requests come after the hold
+    }
+    for (int i = 0; i < early; ++i)
     {
-        ASSERT_TRUE(incomplete()) << "request " << i;
+        const json r = ask();
+        ASSERT_TRUE(r.value("isIncomplete", false)) << mode << ", request " << i << ": " << r.dump().substr(0, 300);
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
     write_file(gate, "");
-    bool complete = false;
-    for (int i = 0; i < 40 && !complete; ++i)
+    json r;
+    for (int i = 0; i < 40; ++i)
     {
-        complete = !incomplete();
-        if (!complete)
-            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        r = ask();
+        if (!r.value("isIncomplete", true))
+            break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
-    EXPECT_TRUE(complete) << "the list is incomplete after 40 requests";
+    EXPECT_FALSE(r.value("isIncomplete", true)) << mode << ": the list is incomplete after 40 requests";
+    bool move = false;
+    for (const json& i : r.value("items", json::array()))
+        move = move || i.value("insertText", "") == "Move";
+    EXPECT_TRUE(move) << mode << ": " << r.dump().substr(0, 300);
+}
+
+TEST(LanguageServer, CompletionIsIncompleteUntilTheIndexHasThePreamble)
+{
+    REQUIRE_CLANGD();
+    expect_no_final_early_list("index");
+}
+
+TEST(LanguageServer, CompletionIsIncompleteUntilTheNewShellIsInThePreamble)
+{
+    REQUIRE_CLANGD();
+    expect_no_final_early_list("shell");
+}
+
+TEST(LanguageServer, CompletionIsIncompleteWhileTheClassHasNoMembers)
+{
+    REQUIRE_CLANGD();
+    expect_no_final_early_list("members");
 }
 #endif
 

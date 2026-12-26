@@ -1254,17 +1254,29 @@ private:
     };
     mutable std::map<std::pair<std::string, std::vector<std::string>>, PreludeWalk> prelude_walks_;
     mutable std::atomic<int> prelude_walk_runs_{0}; // the walks (hot/indexStats "preludeWalks")
-    // After an in-place change of the shell header (HOT-52): true when the new preamble is shown. After the hold,
-    // one documentSymbol request waits for the AST, which needs the new preamble. A time-out keeps the doc
-    // unconfirmed, so the next request asks again. A confirmed or stable-free document costs nothing.
+    // The name that the shell header with this text declares. The index has it when the preamble with this text is
+    // built.
+    static std::string shell_stamp_name(size_t hash)
+    {
+        char name[48];
+        std::snprintf(name, sizeof name, "Hot_Shell_%016zx", hash);
+        return name;
+    }
+    // After an in-place change of the shell header (HOT-52): true when clangd has the new preamble. After the hold, the
+    // index must have the stamp name of the new header. The AST alone does not show it: clangd can build the AST with
+    // the old preamble. The documentSymbol request then passes the queue of the document, which takes the new preamble
+    // first. A time-out keeps the doc unconfirmed, so the next request asks again. A confirmed or stable-free document
+    // costs nothing.
     bool confirm_shell_preamble(Doc& d, int wait_ms)
     {
         if (!d.shell_unconfirmed)
             return true;
         if (steady_ms() < d.shell_hold_until_ms || wait_ms < 1)
             return false;
-        if (!clangd_ || !clangd_->running()
-            || !clangd_result("textDocument/documentSymbol", {{"textDocument", {{"uri", d.gen_uri}}}}, wait_ms))
+        const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(wait_ms);
+        if (!wait_for_preamble_index(std::min(wait_ms, 100 * time_scale()), shell_stamp_name(d.shell_hash))
+            || !clangd_result(
+                "textDocument/documentSymbol", {{"textDocument", {{"uri", d.gen_uri}}}}, std::max(1, ms_left(end))))
             return false;
         d.shell_unconfirmed = false;
         return true;
@@ -1348,7 +1360,8 @@ private:
     // the index. Each generated file includes "hot/runtime.h" (hot::ShellBase).
     // Limit: an earlier preamble of an other document can give the symbol before this preamble.
     // The wait has a limit of 5 s in total. Each request gets only the time that remains.
-    void wait_for_preamble_index(int limit_ms = 5000 * time_scale())
+    // Gives true when the index has "name".
+    bool wait_for_preamble_index(int limit_ms = 5000 * time_scale(), const std::string& name = "ShellBase")
     {
         using clock = std::chrono::steady_clock;
         const auto deadline = clock::now() + std::chrono::milliseconds(limit_ms);
@@ -1356,17 +1369,17 @@ private:
         {
             const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - clock::now());
             if (left.count() <= 0 || !clangd_ || !clangd_->running())
-                return;
-            const auto r = clangd_result("workspace/symbol", {{"query", "ShellBase"}}, static_cast<int>(left.count()));
+                return false;
+            const auto r = clangd_result("workspace/symbol", {{"query", name}}, static_cast<int>(left.count()));
             if (r && r->is_array())
                 for (const json& s : *r)
-                    if (s.value("name", std::string()) == "ShellBase")
+                    if (s.value("name", std::string()) == name)
                     {
                         index_seen_ = true;
-                        return;
+                        return true;
                     }
             if (clock::now() + std::chrono::milliseconds(20) >= deadline)
-                return;
+                return false;
             {
                 Yield yield(*this);
                 std::this_thread::sleep_for(std::chrono::milliseconds(20));
@@ -3093,7 +3106,7 @@ std::string Server::unit_for_clangd(Doc& d, const std::string& cpp)
                 clangd_->set_uri_alias(path_to_uri(d.shell_path), d.gen_uri);
                 return *sunit;
             }
-            if (write_file_atomic(spath, shell))
+            if (write_file_atomic(spath, shell + "struct " + shell_stamp_name(hash) + " {};\n"))
             {
                 d.shell_path = spath;
                 d.shell_hash = hash;
@@ -4520,7 +4533,7 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
     // The first wait for the index can end with no index (a slow machine). Until the index is there, the answers of
     // clangd have no native global names, so they are not final.
     if (!index_seen_ && preamble_ready_.count(d.gen_uri))
-        wait_for_preamble_index(std::clamp(ms_left(request_start + budget), 0, 100));
+        wait_for_preamble_index(std::clamp(ms_left(request_start + budget), 0, 100 * time_scale()));
     ++completion_translations_;
     size_t n = e;
     while (n < t.size() && (t[n] == ' ' || t[n] == '\t' || t[n] == '\r' || t[n] == '\n'))
@@ -5070,13 +5083,15 @@ void Server::probe_completion(const CompletionSite& site, const CompletionContex
                     facts = timed_translate([&] { return hotc::analyze(this_text(std::string()), to, session_); });
                 }
                 r2 = this_probe(std::move(facts), std::string());
+                // The shell of a class always has members: with no member, clangd has not resolved the class yet.
+                this_late = this_late || (r2 && items_of(*r2).empty());
                 ThisEntry entry{this_pre, shell_key, stamp, false, json::array()};
                 // The limit of clangd (--limit-results=1000) cuts a long list: it is not complete.
                 if (r2 && !(r2->is_object() && r2->value("isIncomplete", false)) && items_of(*r2).size() < 1000)
                     entry.items = items_of(*r2);
                 else
                     entry.bad = true;
-                if (!this_late) // a time-out says nothing about the class
+                if (!this_late) // a time-out or an empty list says nothing about the class
                 {
                     std::lock_guard<std::mutex> lock(this_mutex_);
                     this_cache_[d.path] = entry;
