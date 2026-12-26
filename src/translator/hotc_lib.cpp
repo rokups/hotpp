@@ -4535,6 +4535,8 @@ void translate_impl(
     // "fn_cls" later; that code points "fns" at the new place.
     hotc::ModuleFacts module_facts;
     module_facts.vars = module_vars; // with the variables of the imports
+    for (const auto& [name, unit] : foreign_var_units)
+        module_facts.foreign_vars.insert(name);
     module_facts.fns = {&sc.fns, &foreign_fns};
     // A bare name has the facts of its namespace name (bare_map).
     const auto facts_of = [&facts, &bare_map](const std::string& type)

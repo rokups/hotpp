@@ -534,6 +534,25 @@ TEST_P(FamilyTests, ImporterOfOutParametersCompilesAndRuns)
     EXPECT_NE(r.error.find("is not assigned on every path"), std::string::npos) << r.error;
 }
 
+// HOT-232: an imported parent has no body here. A call of its method can write each field.
+TEST_P(FamilyTests, RefMadeStaleByAMethodOfAnImportedParentIsAnError)
+{
+    const std::string a = "class SA {\n    public std.vector<int> items;\n"
+                          "    public void Clear() { items.clear(); }\n"
+                          "    public readonly int Size() { return (int)items.size(); }\n}\n";
+    auto user = [](const char* call)
+    {
+        return std::string("using \"sa.hot\";\nclass SB : SA {\n    public int F() {\n        items.push_back(7);\n"
+                           "        ref var r = items[0];\n        ")
+            + call + ";\n        return r;\n    }\n}\n";
+    };
+    const hot::LoadResult stale = build("sb.hot", user("Clear()"), {{"sa.hot", a}}, 1);
+    ASSERT_FALSE(stale);
+    EXPECT_NE(stale.error.find("'r' is stale"), std::string::npos) << stale.error;
+    const hot::LoadResult read = build("sb.hot", user("Size()"), {{"sa.hot", a}}, 1);
+    EXPECT_TRUE(read) << read.error;
+}
+
 // G23: the owner unit "lib.hot" holds the static fields of "Counter" in its module block.
 const char* kStaticLib1 = R"(
 class Counter {

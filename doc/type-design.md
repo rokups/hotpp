@@ -156,6 +156,7 @@ Rules:
   - An assignment to the source. An assignment to a builtin scalar is not an event.
   - The root passed as a `ref` argument.
   - A call of a module function, or of an own method that does not write the borrowed field, is not an event.
+  - One resolver (`reach` in `check.cpp`) finds the bodies of a call of a method of the object: from the class of the calling body, with the class of the object known. The field writes, the module variable writes and the `readonly` check use it. The rule for a parent in another file is in [Borrowed locals](borrowing-locals.html#stale-borrows).
   - The error is at the use of the stale borrow, not at the event. The text is in [Diagnostics](diagnostics.html#stale-borrows-and-moved-locals).
   - A stable borrow stays valid: a field path, or an inline getter that returns one field path of `this`, with no element step in the receiver. An assignment of a new handle to the owner ends the stable borrows below it.
   - A `var` copy never goes stale. A `T*` local has no compile-time stale error: the alive check covers it.

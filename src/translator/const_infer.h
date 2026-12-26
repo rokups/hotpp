@@ -58,10 +58,10 @@ struct ConstContext
     // True when the parameters of the method can get "const" in the body. Null: all methods
     // that are not virtual, not override, not abstract and not async.
     std::function<bool(const ast::Method&)> params_ok;
-    // True for a struct: the pass sets "Method::self_const" on the plain methods.
-    bool self_const = false;
     // True for the "readonly" check: a write through a handle or pointer field changes the object.
     bool handle_fields_write = false;
+    // True for a struct: the pass sets "Method::self_const" on the plain methods.
+    bool self_const = false;
 };
 
 // The direct writes of a function body, for the checks of the operators. "roots" holds the names
@@ -80,9 +80,18 @@ DirectWrites direct_writes(const ast::Method& m);
 // "std::span<T>". A "const T[]" and a view of const elements cannot write.
 bool is_mutable_view(const std::string& type);
 
-// The names of the plain methods of the class that can change the object (the rules of "self_const").
-// The checker uses it for the "ref" lifetime rule. It does not change the class.
-std::set<std::string> self_writing_methods(const ast::ClassDef& cd, const ConstContext& ctx);
+// The writes of one body of a class (the rules of "self_const"), without the methods that it calls.
+struct SelfWrites
+{
+    bool object = false; // the body changes the object
+    std::set<std::string> calls; // the names from "methods" that the body calls on the object
+};
+SelfWrites self_writes(const ast::Method& m, const std::map<std::string, const ast::Field*>& fields,
+    const std::set<std::string>& methods, const ConstContext& ctx);
+
+// The plain methods of the class that change its own fields, also through its own methods. The pass is
+// conservative: a use that is not surely a read changes the object.
+std::set<const ast::Method*> self_writers(const ast::ClassDef& cd, const ConstContext& ctx);
 
 // Sets the flags for each body of the class: the methods, the constructors and the destructors.
 void infer_const(ast::ClassDef& cd, const ConstContext& ctx);

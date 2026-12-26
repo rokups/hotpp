@@ -18,7 +18,12 @@ This list shows what version 1 does not support.
   - The stale rule does not see a change through an alias (another name for the same container or owner). A use after such a change is undefined behavior.
   - A `ref` through a field of a native base class gets no pin: the translator does not know the type of that field.
 - The stale rule (rule R6 in [Type design](type-design.html#lifetime-of-a-ref)) has these limits:
-  - It does not see a change through an alias. A use after such a change is undefined behavior. The `foreach` guard is the only run-time check.
+  - It does not see a change through an alias. A use after such a change is undefined behavior. The `foreach` guard is the only run-time check. One alias is known: a local of a class with the declaration `A me = this;`, for `me.M()` and for a field `me.items`, until it gets a new value, gets a `ref` or goes to a call. An alias in the body of a called method is not known.
+  - It does not see a change by an override in a class that derives from the class of the body, by a destructor, or by a delegate that a script parent in another file holds.
+  - A call `o.M()` on another object does not see the writes of a method from another file.
+  - A call on a parameter or a field that is the same object as `this`, or a module function that gets such a field, is not seen.
+  - A `readonly` method from another file that clears a module variable is not seen.
+  - After `A me = this;`, a `ref` to a plain field through `me` (`ref var r = me.n;`) can give a false error. Use the field without `me`.
   - A kill is the call of a member that is not `readonly` on the source. A call on a type with no facts counts as a kill. This can give a false error.
   - Interim kill rule: an assignment of a new handle to the owner ends the stable borrows below it, also with a pin, because the borrow names the old object.
   - A `var p` from a `T*` return of a value struct is a borrowed pointer. A later shape change of the owner is not seen. A `T*` local gets no compile-time stale error.

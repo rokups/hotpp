@@ -641,6 +641,27 @@ TEST(LanguageServer, OutParameterOfAnImportedScriptGivesNoDiagnostic)
     EXPECT_EQ(n["params"]["diagnostics"][0]["range"]["start"]["line"], 2) << n.dump();
 }
 
+// HOT-232: a call of an imported parent keeps a "ref" into the own container and ends one into its field.
+TEST(LanguageServer, RefAcrossACallOfAnImportedParentGivesOneDiagnostic)
+{
+    const char* const text =
+        "using \"base.hot\";\n"
+        "class Kid : Base {\n"
+        "    private std.vector<int> mine;\n"
+        "    public int F() { mine.push_back(1); ref var r = mine[0]; Log(); return r; }\n"
+        "    public int G() { items.push_back(1); ref var r = items[0]; Log(); return r; }\n"
+        "}\n";
+    Session s(false, text);
+    write_file(
+        s.dir.path() / "base.hot", "class Base {\n    public std.vector<int> items;\n    public void Log() { }\n}\n");
+    s.client->change(s.uri, 2, text);
+    const json n = s.diagnostics(
+        [](const json& d) { return has_source(d, "hot") && d.dump().find("is stale") != std::string::npos; });
+    ASSERT_FALSE(n.is_null()) << "no diagnostics for the importer";
+    EXPECT_EQ(n["params"]["diagnostics"].size(), 1u) << n.dump();
+    EXPECT_EQ(n["params"]["diagnostics"][0]["range"]["start"]["line"], 4) << n.dump();
+}
+
 // The definition of a method of an imported script is in that script, at the real line and column.
 TEST(LanguageServer, DefinitionInAnImportedScriptIsInThatScript)
 {
