@@ -464,7 +464,7 @@ TEST(ClassScopeTranslation, ConvertHookCannotUseAFieldOfAScriptObject)
                 + file_level + "class A { public int pet = 0;\n" + body + "}\n");
     };
     const std::string hook = "    private int convert_pet(N? old) ";
-    for (const char* bad : {"{ return old == null ? 0 : old.V; }", "{ return old?.V ?? 0; }",
+    for (const char* bad : {"{ return old == null ? 0 : old.V; }", "{ return old?.V ?? 0; }", "{ return g.V; }",
              "{ var x = g; return x == null ? 0 : x.V; }", "{ N n = list[0]; return n.V; }", "{ return list[0].V; }",
              "{ old.V = 1; return 0; }", "{ old.V += 1; return 0; }", "{ return old.next == null ? 0 : 1; }"})
     {
@@ -507,6 +507,44 @@ TEST(ClassScopeTranslation, ConvertHookCannotPassAScriptObjectToAStaticFunction)
         EXPECT_FALSE(r.ok) << body;
         EXPECT_TRUE(has(r.diagnostics, "a 'convert_' hook cannot pass a script object to '")) << body << r.diagnostics;
     }
+    // HOT-235: each argument counts, also in an overload group, and also an interface handle.
+    const std::string lib =
+        "using <memory>;\nusing <utility>;\n"
+        "interface I { int V(); }\n"
+        "class N : I { public int big = 0; public override int V() { return 0; } }\n"
+        "class Item { }\n"
+        "int two(int k) { return k; }\nint two(int k, N n) { return k; }\n"
+        "int rev(N k) { return 0; }\nint rev(int k) { return k; }\n"
+        "int ovl(int k) { return k; }\nint ovl(N k) { return 0; }\n"
+        "int setI(I i) { return 0; }\nint viaI2(I i) { return 0; }\n"
+        "int erased(std.shared_ptr<void> p) { return 0; }\n";
+    auto hook = [&](const std::string& param, const std::string& body)
+    {
+        return translate_script(dir,
+            lib + "class A { public int pet = 0;\n    private int convert_pet(" + param + " old) " + body + "\n}\n");
+    };
+    const std::pair<const char*, const char*> more_bad[] = {{"N", "{ return two(3, old); }"},
+        {"N", "{ var x = std.move(old); return ovl(x); }"}, {"N", "{ I i = old; return setI(i); }"},
+        {"I", "{ return viaI2(old); }"}, {"N", "{ I? i = old; return setI(i); }"}, {"N", "{ return erased(old); }"}};
+    for (const auto& [param, body] : more_bad)
+    {
+        const hotc::TranslateResult r = hook(param, body);
+        EXPECT_TRUE(has(r.diagnostics, "a 'convert_' hook cannot pass a script object to '")) << body << r.diagnostics;
+    }
+    const std::pair<const char*, const char*> more_good[] = {
+        {"int", "{ return rev(3) + two(old) + ovl(old); }"}, {"std.shared_ptr<void>", "{ return erased(old); }"}};
+    for (const auto& [param, body] : more_good)
+    {
+        const hotc::TranslateResult r = hook(param, body);
+        EXPECT_TRUE(r.ok) << body << r.diagnostics;
+    }
+    // A native type with the name of a script class is a different type.
+    write_file(dir.path() / "eng.h", "#pragma once\nnamespace Eng { struct Item { }; }\n");
+    const hotc::TranslateResult eng = translate_script(dir,
+        "using \"eng.h\";\nclass Item { }\nint use(Eng.Item e) { return 0; }\n"
+        "class A { public int pet = 0;\n    private int convert_pet(Eng.Item old) { return use(old); }\n}\n");
+    EXPECT_TRUE(eng.ok) << eng.diagnostics;
+
     // A number, "null", a native function and a module variable that is not a script object are valid.
     const std::pair<const char*, const char*> good[] = {{"int", "{ return twice(old) + total; }"},
         {"int", "{ return maybe(null); }"},

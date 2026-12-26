@@ -675,14 +675,37 @@ struct Lowerer
         return it == cx.classes.end() ? nullptr : it->second;
     }
 
-    // True when the type text names a script class, also as an argument of a container or of "?".
+    // True when the argument "a" can give a script object to a static function. A known argument type
+    // decides. Else each overload that takes "argc" arguments counts, so no case stays open.
+    bool passes_script_object(const Expr& a, size_t i, size_t argc, const Method& fn, const std::vector<Method>* group)
+    {
+        if (std::holds_alternative<NullExpr>(a.v) || std::holds_alternative<NumberExpr>(a.v))
+            return false;
+        if (const std::string t = type_of(a); !t.empty())
+            return names_script_object(t);
+        const auto takes_one = [&](const Method& m)
+        {
+            if (i >= m.params.size())
+                return false;
+            const Param& p = m.params[i];
+            return names_script_object(p.script_type.empty() ? p.type : p.script_type);
+        };
+        if (fn.src_name.empty() || !group)
+            return takes_one(fn);
+        return std::any_of(group->begin(), group->end(),
+            [&](const Method& o) { return o.src_name == fn.src_name && takes(o, argc) && takes_one(o); });
+    }
+
+    // True when the type text names a script class or a script interface, also as an argument of a
+    // container or of "?". A qualified name must match as a whole: "Eng.Item" is not "Item".
     bool names_script_object(const std::string& t) const
     {
-        static const char* const word = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$";
+        static const char* const word = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$.:";
         for (size_t b = t.find_first_of(word); b != std::string::npos; b = t.find_first_of(word, b))
         {
             const size_t e = std::min(t.find_first_not_of(word, b), t.size());
-            if (const ClassDef* d = class_named(t.substr(b, e - b)); d && !d->is_value)
+            const std::string name = t.substr(b, e - b);
+            if (const ClassDef* d = class_named(name); (d && !d->is_value) || iface_named(name))
                 return true;
             b = e;
         }
@@ -840,6 +863,14 @@ struct Lowerer
         return overload_in(owner.methods, m, argc);
     }
 
+    static bool takes(const Method& m, size_t argc)
+    {
+        size_t req = 0;
+        for (const Param& p : m.params)
+            req += p.def ? 0 : 1;
+        return argc >= req && argc <= m.params.size();
+    }
+
     // The same for a list of methods: the static methods of a class or the free functions.
     static const Method* overload_in(const std::vector<Method>& list, const Method* m, size_t argc)
     {
@@ -849,12 +880,7 @@ struct Lowerer
         int n = 0;
         for (const Method& o : list)
         {
-            if (o.src_name != m->src_name)
-                continue;
-            size_t req = 0;
-            for (const Param& p : o.params)
-                req += p.def ? 0 : 1;
-            if (argc >= req && argc <= o.params.size())
+            if (o.src_name == m->src_name && takes(o, argc))
             {
                 hit = &o;
                 ++n;
@@ -987,13 +1013,11 @@ struct Lowerer
         if (owner)
             check_member(fn.access, *owner, name, pos);
         // A static function has no stale test: it runs the new code on a block with the old layout.
+        const std::vector<Method>* group = owner ? &owner->statics : cx.free_fns;
         if (cx.convert_hook)
-            for (size_t i = 0; i < c.args.size() && i < fn.params.size(); ++i)
+            for (size_t i = 0; i < c.args.size(); ++i)
             {
-                const Param& p = fn.params[i];
-                if (std::holds_alternative<NullExpr>(c.args[i]->v)
-                    || !(names_script_object(p.script_type.empty() ? p.type : p.script_type)
-                        || names_script_object(type_of(*c.args[i]))))
+                if (!passes_script_object(*c.args[i], i, c.args.size(), fn, group))
                     continue;
                 error(pos,
                     "a 'convert_' hook cannot pass a script object to '" + (owner ? owner->name + "." : "") + name
@@ -1006,7 +1030,6 @@ struct Lowerer
         std::string sym = static_symbol(owner, fn.written_name());
         const auto name_at = static_cast<uint32_t>(name_pos ? sym.size() - fn.written_name().size() : 0);
         c.callee = make_expr(RawExpr{std::move(sym), pos, name_pos, name_at});
-        const std::vector<Method>* group = owner ? &owner->statics : cx.free_fns;
         coerce_args(c, group ? overload_in(*group, &fn, c.args.size()) : &fn, 0);
         exprs(c.args);
     }
