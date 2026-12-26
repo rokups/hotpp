@@ -2217,7 +2217,7 @@ TEST_P(BackendTests, RefArgumentKeepsItsObjectAlive)
         "module=0,0,1;field=0,0,1;chain=0,1,2;static=0,0,1;element=0,0,1;effect=0,0,1;free=0,0,1;in=3,0,1;local=3,0,0;"
         "RefLocal=0,1,2;OutLocal=0,1,2;PinOutLocal=0,1,2;PlainLoop=0,1,2;PlainParam=0,1,2;"
         "RefLoop=0,1,2;OutLoop=0,1,2;Param=0,1,2;Captured=0,2,3;SameCall=0,0,1;"
-        "Front=0,1,2;Shared=0,12,2;SharedField=0,12,2;SharedRef=0,12,2;PinFront=0,1,2;"
+        "Front=0,1,2;Shared=0,12,2;SharedField=0,12,2;SharedRef=0,12,2;SharedLoop=0,12,2;PinFront=0,1,2;"
         "PinShared=0,12,2;PinSharedField=0,12,2;PinSharedRef=0,12,2;");
 }
 

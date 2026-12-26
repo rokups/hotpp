@@ -232,6 +232,25 @@ TEST(ValueObjectTranslation, ReferenceArgumentHoldsTheObject)
         EXPECT_FALSE(has(body(call), "hot::held(")) << call;
 }
 
+// A std::shared_ptr gets a pin. A place behind a std::unique_ptr is outside the element: no guard.
+TEST(ValueObjectTranslation, PlaceThroughASmartPointer)
+{
+    const hotc::TranslateResult r =
+        run("using <memory>; using <vector>;\n"
+            "struct S { public int x = 1; public std.vector<int> list; }\n"
+            "class User : Widget {\n"
+            "    public std.vector<std.shared_ptr<S>> sp;\n"
+            "    public std.vector<std.unique_ptr<S>> up;\n"
+            "    public void F() { ref var a = sp[0].x; a = 1; }\n"
+            "    public void G() { ref var b = up[0].x; b = 1; }\n"
+            "    public void H() { ref var c = up[0].list[1]; c = 1; }\n"
+            "}\n");
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "const auto a__pin = hot::index(sp, 0); auto& a = hot::deref(a__pin).x; a = 1;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "auto& b = hot::deref(hot::index(up, 0)).x; b = 1;")) << r.cpp;
+    EXPECT_TRUE(has(r.cpp, "(c) = 1;")) << r.cpp;
+}
+
 // A pin holds a counted pointer: a value object member in the place is no pin target (HOT-159).
 TEST(ValueObjectTranslation, PinSkipsTheValueObject)
 {

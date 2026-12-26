@@ -1080,8 +1080,20 @@ struct Lowerer
         const ClassDef* d = class_named(t);
         return (d && !d->is_value) || is_handle_optional(t) || iface_named(t) || is_type_text(t)
                 || !container_element_type(t).empty() || is_value_object(t)
+                || (shared_elements && strong_handle_text(t))
             ? t
-                                                                                                              : std::string();
+            : std::string();
+    }
+
+    // The type of a borrowed place or a local, also for an element "std.shared_ptr<T>". "type_of" gives
+    // no type for such an element: a type there changes when a call reads its receiver (HOT-210).
+    mutable bool shared_elements = false;
+    std::string place_type(const Expr& e) const
+    {
+        const bool old = std::exchange(shared_elements, true);
+        std::string t = type_of(e);
+        shared_elements = old;
+        return t;
     }
 
     // ---- script interfaces (design 41b)
@@ -7533,7 +7545,7 @@ struct Lowerer
         // shortcut: a native base field has no type here ("this.held"), so it gets no pin; add the
         // native field types to RCtx when a game needs a borrow through one.
         // A value object is no counted pointer: the pin goes to the pointer before it (HOT-159).
-        std::string t = type_of(e);
+        std::string t = place_type(e);
         if (is_handle_optional(t)) // a "C?" holds the same counted pointer as a "C"
             t.pop_back();
         return !is_value_object(t) && (counted_text(t) || strong_handle_text(t));
@@ -7600,7 +7612,7 @@ struct Lowerer
         }
         if (!sub)
             return;
-        const std::string t = type_of(*sub);
+        const std::string t = place_type(*sub);
         const auto* bare = std::get_if<NameExpr>(&sub->v);
         const bool member = bare && bare->parts.size() == 1 && !cx.locals.count(bare->parts[0])
             && !is_module_var(bare->parts[0]) && is_this_member(bare->parts[0]);
@@ -8472,7 +8484,7 @@ struct Lowerer
             const bool fn_local = d->type.empty() && d->init ? is_function_expr(*d->init)
                                                              : is_entry(StdTypes::Function, d->type_tree);
             if (t.empty() && d->init)
-                t = type_of(*d->init); // "var x = new C()"
+                t = place_type(*d->init); // "var x = new C()"
             // "C x" and "var x = valueExpr" hold a hot::Value. "var x = valueExpr" copies it.
             bool value_local = false;
             if (d->type.empty() && d->init && !d->is_ref && std::holds_alternative<NullExpr>(d->init->v))
@@ -8642,6 +8654,9 @@ struct Lowerer
             std::string elem;
             if (fo->range && fo->name.size())
                 elem = element_type(type_of(*fo->range), true);
+            if (fo->range && fo->name.size())
+                if (const std::string el = container_element_type(type_of(*fo->range), true); strong_handle_text(el))
+                    elem = el;
             if (elem.empty() && fo->range && fo->name.size() && fo->type.empty())
                 elem = map_pair_type(type_of(*fo->range)); // the pair of a map loop
             if (!fo->type.empty())

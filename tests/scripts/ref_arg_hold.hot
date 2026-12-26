@@ -42,6 +42,7 @@ class Bag {
     public void Shared() { watch = sp[0]; Set(sp[0].x); }
     public void SharedField() { watch = so; Set(so.x); }
     public void SharedRef() { watch = sp[0]; ref var s = sp[0]; Set(s.x); }
+    public void SharedLoop() { watch = sp[0]; foreach (ref var s in sp) { Set(s.x); return; } }
     public void PinFront() { ref var r = ns.front().V; self.Wipe(); r = 3; seen = dead; }
     public void PinShared() { watch = sp[0]; ref var x = sp[0].x; self.Wipe(); x = 3; seen = Count(); }
     public void PinSharedField() { watch = so; ref var x = so.x; self.Wipe(); x = 3; seen = Count(); }
@@ -92,6 +93,7 @@ class Player : Actor {
         Run("Shared", (Bag b) => { b.Shared(); });
         Run("SharedField", (Bag b) => { b.SharedField(); });
         Run("SharedRef", (Bag b) => { b.SharedRef(); });
+        Run("SharedLoop", (Bag b) => { b.SharedLoop(); });
         Run("PinFront", (Bag b) => { b.PinFront(); });
         Run("PinShared", (Bag b) => { b.PinShared(); });
         Run("PinSharedField", (Bag b) => { b.PinSharedField(); });
