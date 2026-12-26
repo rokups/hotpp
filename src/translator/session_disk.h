@@ -15,7 +15,7 @@ namespace hotc::detail
 {
 
 // The version of the disk form. Change it when the form or a serialized struct changes.
-inline constexpr uint32_t kSessionDiskVersion = 2;
+inline constexpr uint32_t kSessionDiskVersion = 3;
 
 // A file is valid only for the same values of all fields. deserialize_entry does not compare "system_dirs".
 struct SessionDiskHeader

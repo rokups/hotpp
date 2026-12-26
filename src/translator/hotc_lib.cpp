@@ -7663,6 +7663,7 @@ void translate_impl(
                 bi.virtuals.push_back(std::move(v));
             }
             bi.members.insert(ib.members.begin(), ib.members.end());
+            bi.esft = bi.esft || ib.esft;
             BL += ", " + iname;
         }
         // The host overrides these virtuals in the cpp_prelude text of the shell. Like a final
@@ -9324,7 +9325,8 @@ void translate_impl(
             const std::string storage = types.cpp_storage("$" + cn, hotc::TypeModel::StorageUse::Local);
             const bool placeholder = storage.rfind("std::shared_ptr<", 0) == 0;
             const bool cross_child = par && par->foreign_unit != cd.foreign_unit && !sc.is_cpp;
-            if (!shares || (par && !cross_child) || root.base.empty() || from_header
+            // A native base that has shared_from_this gives it to the shell. A second base makes the call ambiguous.
+            if (!shares || (par && !cross_child) || root.base.empty() || bi.esft || from_header
                 || !(placeholder || storage.rfind("std::shared_ptr<", 0) == 0))
                 return {};
             return !par ? std::string(placeholder ? ", std::" : ", std::") + "enable_shared_from_this<" + shell + ">"
