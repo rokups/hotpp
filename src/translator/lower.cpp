@@ -515,18 +515,24 @@ struct Lowerer
         return cpp_string(file + ":" + std::to_string(line) + ": '" + text + "' is null");
     }
 
+    // The place that each pin copies: a message names the place, not the pin.
+    std::map<std::string, std::string> pin_texts = {};
+
     // The script text of an expression before the lowering, for the message of an implicit unwrap.
     // The parser keeps the source text only for "x!". The usual forms give the same text.
-    static std::string script_text(const Expr& e)
+    std::string script_text(const Expr& e) const
     {
-        const auto t = [](const ExprP& p) { return p ? script_text(*p) : std::string(); };
+        const auto t = [this](const ExprP& p) { return p ? script_text(*p) : std::string(); };
         if (std::holds_alternative<ThisExpr>(e.v))
             return "this";
         if (const auto* n = std::get_if<NameExpr>(&e.v))
         {
             std::string s;
             for (const std::string& p : n->parts)
-                s += (s.empty() ? "" : ".") + p;
+            {
+                const auto pin = pin_texts.find(p);
+                s += (s.empty() ? "" : ".") + (pin != pin_texts.end() ? pin->second : p);
+            }
             return s + n->template_args;
         }
         if (const auto* m = std::get_if<MemberExpr>(&e.v))
@@ -4035,17 +4041,27 @@ struct Lowerer
     // evaluates the object once: hot::prop_set, hot::prop_update or hot::prop_post.
     // "a op= b", "++a" and "a--" on a value "T?" become "a = a op b": a null "a" throws (07-null-safety).
     // The new form reads the receiver of "a" two times, so the receiver must have no effect.
-    void lifted_write(ExprP& e, bool discard)
+    // C++ does not order "a + b", and "b" can move or clear what "a" reads. So a "b" with an effect runs
+    // first, as in target_call. True: "e" is then lowered already.
+    bool lifted_write(ExprP& e, bool discard)
     {
         static const std::set<std::string> ops = {"+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="};
         auto* b = std::get_if<BinaryExpr>(&e->v);
         auto* u = std::get_if<UnaryExpr>(&e->v);
         const bool inc = u && (u->op == "++" || u->op == "--");
         if (!inc && !(b && ops.count(b->op)))
-            return;
+            return false;
         ExprP& target = inc ? u->operand : b->lhs;
-        if (!target || !is_value_optional(object_type(type_of(*target))))
-            return;
+        if (!target)
+            return false;
+        std::string type = object_type(type_of(*target));
+        // type_of does not give the type of an "int?" element: unwrap the read of the element here.
+        const auto* ix = std::get_if<IndexExpr>(&target->v);
+        const bool element = type.empty() && ix && ix->obj;
+        if (element)
+            type = container_element_type(object_type(type_of(*ix->obj)), false);
+        if (!is_value_optional(type))
+            return false;
         const std::string written = inc ? u->op : b->op;
         const std::string op = inc ? u->op.substr(0, 1) : b->op.substr(0, b->op.size() - 1);
         const uint32_t pos = pos_of(*target);
@@ -4058,15 +4074,41 @@ struct Lowerer
             simple = pure_value(*target);
         if (!simple || (inc && u->postfix && !discard))
         {
+            // "v[0] = v[0] + 1" does not compile for an element: its type is not known.
             error(pos,
-                "'" + written + "' on a 'T?' needs a simple target: write 'x = x " + op + " " + (inc ? "1" : "e")
-                    + "'");
-            return;
+                "'" + written + "' on a 'T?' needs a simple target: "
+                    + (ix ? std::string("copy the index or the container to a local first")
+                          : "write 'x = x " + op + " " + (inc ? "1" : "e") + "'"));
+            return false;
         }
         BinaryExpr value;
         value.op = op;
         value.lhs = target; // a deep copy
-        value.rhs = inc ? make_expr(NumberExpr{"1", pos}) : make_expr(ParenExpr{std::move(b->rhs), pos});
+        if (element)
+        {
+            UnaryExpr unwrap{"!", nullptr, true, pos};
+            unwrap.op_pos = pos;
+            unwrap.text = script_text(*value.lhs);
+            unwrap.operand = std::move(value.lhs);
+            value.lhs = make_expr(std::move(unwrap));
+        }
+        ExprP first; // the right side that runs before the read of "a"
+        std::string first_type;
+        // The name is the text in the C++ code: a move-only value moves into the operator.
+        const std::string held = "std::move(__rhs)";
+        if (inc)
+            value.rhs = make_expr(NumberExpr{"1", pos});
+        else if (pure_value(*b->rhs))
+            value.rhs = make_expr(ParenExpr{std::move(b->rhs), pos});
+        else
+        {
+            first_type = type_of(*b->rhs);
+            first = std::move(b->rhs);
+            NameExpr name;
+            name.parts = {held};
+            name.pos = name.last_pos = pos;
+            value.rhs = make_expr(std::move(name));
+        }
         value.pos = pos;
         BinaryExpr assign;
         assign.op = "=";
@@ -4074,6 +4116,18 @@ struct Lowerer
         assign.rhs = make_expr(std::move(value));
         assign.pos = pos;
         e = make_expr(std::move(assign));
+        if (!first)
+            return false;
+        expr(first);
+        {
+            const ScopeSave scope(cx);
+            declare(held, first_type);
+            expr(e);
+        }
+        std::vector<ExprP> args;
+        args.push_back(std::move(first));
+        e = apply(lambda_of("", "auto __rhs", std::move(e)), std::move(args), pos);
+        return true;
     }
 
     bool prop_write(ExprP& e, bool discard)
@@ -6495,7 +6549,8 @@ struct Lowerer
             return;
         if (auto* c = std::get_if<CallExpr>(&e->v); c && copy_write_call(*c))
             return;
-        lifted_write(e, discard);
+        if (lifted_write(e, discard))
+            return;
         member_chain(e);
         if (prop_write(e, discard))
             return;
@@ -7478,6 +7533,10 @@ struct Lowerer
         if (!sub)
             return;
         const std::string t = type_of(*sub);
+        const auto* bare = std::get_if<NameExpr>(&sub->v);
+        const bool member = bare && bare->parts.size() == 1 && !cx.locals.count(bare->parts[0])
+            && !is_module_var(bare->parts[0]) && is_this_member(bare->parts[0]);
+        pin_texts[pin] = (member ? "this." : "") + script_text(*sub);
         VarDeclStmt c;
         c.name = pin;
         c.is_const = true;
