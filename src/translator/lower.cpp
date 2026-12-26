@@ -891,11 +891,33 @@ struct Lowerer
     // module variable hides.
     const Method* scope_static(const NameExpr& n, const ClassDef** owner = nullptr) const
     {
-        if (n.parts.size() != 2 || !n.template_args.empty() || cx.locals.count(n.parts[0]) || is_module_var(n.parts[0])
-            || is_this_member(n.parts[0]))
+        if (n.parts.size() != 2 || !n.template_args.empty() || cx.locals.count(n.parts[0]) || is_module_var(n.parts[0]))
             return nullptr;
         const ClassDef* d = class_named(n.parts[0]);
-        return d && !d->name.empty() && n.parts[0] == d->name ? find_static(*d, n.parts[1], owner) : nullptr;
+        if (!d || d->name.empty() || n.parts[0] != d->name
+            || (is_this_member(n.parts[0]) && !(member_of_own_type(*d) && !find_fn(*d, n.parts[1]))))
+            return nullptr;
+        return find_static(*d, n.parts[1], owner);
+    }
+
+    // True when the class "d" is also the name of a field or a property of the type "d" or "d?".
+    // "d.M" is then the static method "M" if "d" has no method "M" of the object (the C# rule).
+    bool member_of_own_type(const ClassDef& d) const
+    {
+        if (!cx.cls)
+            return false;
+        std::string t;
+        if (const Field* f = find_field(*cx.cls, d.name))
+            t = type_text(*f);
+        else if (const Property* p = find_prop(*cx.cls, d.name))
+            t = p->script_type.empty() ? p->type : p->script_type;
+        else
+            for (const Property& sp : cx.cls->sprops)
+                if (sp.name == d.name)
+                    t = sp.script_type.empty() ? sp.type : sp.script_type;
+        if (!t.empty() && t.back() == '?') // "Item? Item": the class is the same
+            t.pop_back();
+        return class_named(t) == &d;
     }
 
     static std::string static_hint(const ClassDef& owner, const std::string& n)

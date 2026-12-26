@@ -253,4 +253,10 @@ TEST_P(BackendTests, ATypeTestOnANullableInterface)
     tick_reader(*backend, "nullable_is_v2.hot", {{"none", 0}, {"some", 1116}});
 }
 
+TEST_P(BackendTests, AStaticCallThroughAMemberWithTheNameOfItsNullableType)
+{
+    tick_reader(*backend, "static_member_v1.hot",
+        {{"field", 112}, {"prop", 110}, {"lambda", 100}, {"other", 30}, {"local", 30}});
+}
+
 } // namespace
