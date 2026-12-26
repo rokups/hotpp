@@ -23,6 +23,7 @@ This list shows what version 1 does not support.
   - A call `o.M()` on another object does not see the writes of a method from another file.
   - A call on a parameter or a field that is the same object as `this`, or a module function that gets such a field, is not seen.
   - A `readonly` method from another file that clears a module variable is not seen.
+  - After `A me = this;`, a `ref` to a plain field through `me` (`ref var r = me.n;`) can give a false error. Use the field without `me`.
   - A kill is the call of a member that is not `readonly` on the source. A call on a type with no facts counts as a kill. This can give a false error.
   - Interim kill rule: an assignment of a new handle to the owner ends the stable borrows below it, also with a pin, because the borrow names the old object.
   - A `var p` from a `T*` return of a value struct is a borrowed pointer. A later shape change of the owner is not seen. A `T*` local gets no compile-time stale error.
