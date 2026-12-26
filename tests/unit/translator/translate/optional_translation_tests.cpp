@@ -413,3 +413,12 @@ TEST(OptionalTranslation, CompoundAssignmentNeedsASimpleTarget)
         EXPECT_TRUE(has(r.diagnostics, "on a 'T?' needs a simple target: write 'x = x + ")) << r.diagnostics;
     }
 }
+
+TEST(OptionalTranslation, AStaticCallThroughAMemberIsNoWriteOfAReadonlyMethod)
+{
+    const hotc::TranslateResult r = translate_text(
+        "class Item { public static int Two() { return 2; } }\n"
+        "class A { public Item? Item = null;\n"
+        "    public readonly int RO() { return Item.Two(); } }\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
