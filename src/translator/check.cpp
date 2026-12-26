@@ -2436,11 +2436,6 @@ struct Checker
         const std::vector<Target> ts = reach(k, k, method, ' ', argc);
         if (ts.empty())
         {
-            // A static method has no object: "Item.M()" through a member "Item" writes nothing (HOT-242).
-            for (const ClassDef* c : lineage(k))
-                for (const Method& m : c->statics)
-                    if (m.written_name() == method)
-                        return CallWrite::None;
             const std::string base = fact_type(lineage(k).back()->base);
             return facts && facts->method && facts->method(base, method) == 'c' ? CallWrite::None : CallWrite::Maybe;
         }
