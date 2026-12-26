@@ -901,7 +901,8 @@ PollStatus Program::poll()
         }
         // The units to build. A Fresh build starts from the entry script and builds all units. A
         // Reload builds the units whose file changed. build_batch adds the units of an earlier
-        // failure. A changed script that is not a unit makes the build include all units.
+        // failure. A changed script that is not a unit makes the build include all units that the
+        // entry script reaches.
         std::set<std::string> todo;
         std::map<std::string, UnitState> known;
         if (mode == hot::LoadMode::Fresh)
