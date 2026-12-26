@@ -424,3 +424,37 @@ TEST(OptionalTranslation, TheNullMessageOfAPinNamesThePlace)
     EXPECT_TRUE(has(r.cpp, "'this.fld' is null")) << r.cpp;
     EXPECT_FALSE(has(r.cpp, "__pin' is null")) << r.cpp;
 }
+
+TEST(OptionalTranslation, AStaticCallThroughAMemberIsNoWriteOfAReadonlyMethod)
+{
+    const hotc::TranslateResult r = translate_text(
+        "class Item { public static int Two() { return 2; } }\n"
+        "class A { public Item? Item = null;\n"
+        "    public readonly int RO() { return Item.Two(); } }\n");
+    EXPECT_TRUE(r.ok) << r.diagnostics;
+}
+
+// An element with an index that has an effect: "v[0] = v[0] + 1" does not compile, so the text differs.
+TEST(OptionalTranslation, CompoundAssignmentOnAnElementNeedsASimpleIndex)
+{
+    const hotc::TranslateResult r = script(
+        "    public std.vector<int?> v;\n    public int Next() { return 0; }\n"
+        "    public void F() { v[Next()] += 1; }\n");
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(has(r.diagnostics, "copy the index or the container to a local first")) << r.diagnostics;
+}
+
+// A right side with "await" stays outside the lambda.
+TEST(OptionalTranslation, CompoundAssignmentWithAnAwaitedRightSide)
+{
+    hotc::TranslateOptions o;
+    o.script_name = "t.hot";
+    o.script_text =
+        "class Foo {\n    public async int Get() { return 2; }\n"
+        "    public async void F() { int? x = 1; x += await Get(); } }\n";
+    o.generation = 1;
+    o.std_version = "c++20";
+    const hotc::TranslateResult r = hotc::translate(o);
+    ASSERT_TRUE(r.ok) << r.diagnostics;
+    EXPECT_TRUE(has(r.cpp, "(co_await ")) << r.cpp;
+}

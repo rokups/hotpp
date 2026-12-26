@@ -4565,6 +4565,16 @@ void translate_impl(
                 return 'c';
         return 'w';
     };
+    method_facts.twin = [&facts, facts_of](const std::string& type, const std::string& method)
+    {
+        auto it = facts_of(type);
+        const auto is = [&](const char* k)
+        {
+            auto m = it->second.members.find(k + method);
+            return m != it->second.members.end() && m->second;
+        };
+        return it != facts.end() && is("twin:") && !is("const:");
+    };
     method_facts.stable = [&facts, facts_of, allow_body_parse = in.allow_body_parse](const std::string& type, const std::string& method)
     {
         auto it = facts_of(type);
