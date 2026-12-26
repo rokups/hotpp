@@ -94,7 +94,7 @@ class Bag {
 }
 ```
 
-A `ref`, `in` or `out` argument of a script function or method also holds its object: in `Set(g.V)`, the object of `g` lives to the end of the call, also when `Set` runs `g = null`. The argument can also go through a `std.shared_ptr`. A handle in a by-value local gets no such copy, because the caller holds the object.
+A `ref`, `in` or `out` argument of a script function or method also holds its object: in `Set(g.V)`, the object of `g` lives to the end of the call, also when `Set` runs `g = null`. The argument can also go through a `std.shared_ptr` (the forms are in [Limits](limits.html)). The copy adds 1 to `use_count()`. A handle in a by-value local gets no such copy, because the caller holds the object. Thus another argument of the same call must not change that local (`Val(l.V, Drop(l))` with a `ref` parameter of `Drop`).
 
 ## Moved locals
 
