@@ -248,4 +248,9 @@ TEST_P(BackendTests, ACoalescingOfANullableAndNull)
     tick_reader(*backend, "nullable_coalesce_v2.hot", {{"none", 6}, {"some", 3}});
 }
 
+TEST_P(BackendTests, ATypeTestOnANullableInterface)
+{
+    tick_reader(*backend, "nullable_is_v2.hot", {{"none", 0}, {"some", 1116}});
+}
+
 } // namespace
