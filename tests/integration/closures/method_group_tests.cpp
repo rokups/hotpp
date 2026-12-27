@@ -5,7 +5,7 @@
 // Method groups of a .hot script in native holders over a reload commit (doc/lambdas.md,
 // "Method groups"). A bound group is a lambda box with the key part "m:<object>.<Method>". The
 // commit gives the box the new body, or detaches it. An unbound group "C.M" is a hot::MethodRef: it
-// calls through the slot table. The holders of tests/engine/Signal.h have the overload forms of
+// calls through the slot table. The holders of tests/engine/SignalHolder.h have the overload forms of
 // the engine templates.
 //
 // The script text comes from script(v). The tests run with the clang files backend and with the
@@ -16,7 +16,7 @@
 #include "hot/runtime.h"
 #include "support/test_support.h"
 
-#include "Signal.h"
+#include "SignalHolder.h"
 
 #include <gtest/gtest.h>
 
@@ -36,7 +36,7 @@ std::string script(int v)
     const std::string V = std::to_string(v);
     const bool two = v >= 2;
     std::string s = "using \"Actor.h\";\n"
-                    "using \"Signal.h\";\n"
+                    "using \"SignalHolder.h\";\n"
                     "class Helper {\n"
                     "    public int k = 5;\n";
     s += two ? "    public int Add(int x) { return x + k * 100; }\n" : "    public int Add(int x) { return x + k; }\n";
