@@ -35,7 +35,12 @@ hot_add_scripts(TARGET game ROOT ${ROOT}/tests/scripts/aot_globs GLOBS \"*.hot\"
     if(NOT HOTC)
         set(HOTC ${WORK}/no-hotc)
     endif()
-    execute_process(COMMAND ${CMAKE_COMMAND} -S ${WORK}/src -B ${WORK}/build -DCMAKE_CXX_COMPILER=${CXX}
+    # The test reads the rules of a single-configuration generator. The default on Windows is not one.
+    set(gen "")
+    if(WIN32)
+        set(gen -G Ninja)
+    endif()
+    execute_process(COMMAND ${CMAKE_COMMAND} ${gen} -S ${WORK}/src -B ${WORK}/build -DCMAKE_CXX_COMPILER=${CXX}
                             -DHOT_HOTC_EXECUTABLE=${HOTC} -DHOT_HOSTS_DIR=${WORK}/build/hosts
                     RESULT_VARIABLE code ERROR_VARIABLE err OUTPUT_QUIET)
     if(NOT code EQUAL 0)

@@ -1,5 +1,5 @@
 # The per-unit build of hot_add_scripts: the build tool runs hotc only for a stale unit and the registry.
-# Run it with "cmake -P". Variables (-D): ROOT, WORK, CXX, HOTC. Needs Ninja.
+# Run it with "cmake -P". Variables (-D): ROOT, WORK, CXX, HOTC, CONFIG (the configuration of AOT_LIBS). Needs Ninja.
 function(hot_check_build expect)
     execute_process(COMMAND ${CMAKE_COMMAND} --build ${WORK}/build --target game_scripts
                     RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE out)
@@ -66,7 +66,7 @@ function(hot_check_compile expect)
     if(NOT code EQUAL 0)
         message(FATAL_ERROR "The build failed: ${out}")
     endif()
-    string(REGEX MATCHALL "Building CXX object [^\n]*/(owner|lazy|reader|hot_aot_registry)[^/\n]*\\.o" built "${out}")
+    string(REGEX MATCHALL "Building CXX object [^\n]*[/\\](owner|lazy|reader|hot_aot_registry)[^/\\\n]*\\.o" built "${out}")
     set(ran "")
     foreach(b IN LISTS built)
         string(REGEX MATCH "(owner|lazy|reader|hot_aot_registry)" n "${b}")
@@ -107,6 +107,7 @@ hot_add_scripts(TARGET prog ROOT scripts GLOBS \"*.hot\")
 ")
 execute_process(COMMAND ${CMAKE_COMMAND} -G Ninja -S ${P}/src -B ${P}/build -DCMAKE_CXX_COMPILER=${CXX}
                         -DHOT_HOTC_EXECUTABLE=${HOTC} -DHOT_HOSTS_DIR=${P}/build/hosts -DHOT_USE_FMT=OFF
+                        -DCMAKE_BUILD_TYPE=${CONFIG}
                 RESULT_VARIABLE code ERROR_VARIABLE err OUTPUT_QUIET)
 if(NOT code EQUAL 0)
     message(FATAL_ERROR "The configure step of the program failed: ${err}")

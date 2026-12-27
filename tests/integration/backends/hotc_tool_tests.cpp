@@ -2031,8 +2031,15 @@ TEST(HotcTool, AotIdentityNamesThePlatformOfTheTarget)
     std::filesystem::create_directories(dir);
     write_text(dir + "/h.hot", "class H {\n    public int a = 1;\n}\n");
     std::string text;
-    ASSERT_EQ(run_hotc(cat({{"--aot", dir + "/h.hot", "--out-dir", dir, "--target", "x86_64-pc-linux-gnu"}, include_args()}), text), 0) << text;
-    EXPECT_NE(read_file(dir + "/hot_aot_identity.txt").find("platform linux-x86_64\n"), std::string::npos);
+#if defined(_WIN32)
+    const std::string triple = "x86_64-pc-windows-msvc", platform = "windows-x86_64";
+#elif defined(__APPLE__)
+    const std::string triple = "arm64-apple-darwin", platform = "macos-arm64";
+#else
+    const std::string triple = "x86_64-pc-linux-gnu", platform = "linux-x86_64";
+#endif
+    ASSERT_EQ(run_hotc(cat({{"--aot", dir + "/h.hot", "--out-dir", dir, "--target", triple}, include_args()}), text), 0) << text;
+    EXPECT_NE(read_file(dir + "/hot_aot_identity.txt").find("platform " + platform + "\n"), std::string::npos);
 }
 
 TEST(HotcTool, AotRegistryHasTheSameSourceHashForCrlfAndLf)
@@ -3288,7 +3295,13 @@ struct AotLeanStruct : AotSplit
             return false;
         }
         write_text(dir + "/ea.h", "#include <vector>\nnamespace ea { using std::vector; }\n");
-        return run_cxx(cat({{"-std=c++20", "-fsyntax-only", "-include", dir + "/ea.h", "-I", dir + "/out"}, include_args(),
+        // The generated code includes fmt. A system without fmt has only the headers of the build.
+        Args fmt;
+#ifdef HOT_FMT_INCLUDE_DIR
+        if (*HOT_FMT_INCLUDE_DIR)
+            fmt = {"-I", HOT_FMT_INCLUDE_DIR};
+#endif
+        return run_cxx(cat({{"-std=c++20", "-fsyntax-only", "-include", dir + "/ea.h", "-I", dir + "/out"}, include_args(), fmt,
                                {dir + "/out/imp.aot.cpp"}}),
                    cc)
             == 0;

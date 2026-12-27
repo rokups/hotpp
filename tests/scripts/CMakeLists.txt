@@ -4,8 +4,9 @@
 
 # ------------------------------------------------------------ Precompiled scripts
 # The test integration_backend_tests loads the libraries. On Windows they link its import library.
+# Without a run-time backend (HOT_SCRIPT_OPTIMIZED), this test does not exist.
 set(pre_host "")
-if(HOT_BUILD_TRANSLATOR)
+if(HOT_BUILD_TRANSLATOR AND TARGET hot_backend)
     set(pre_host HOST integration_backend_tests)
 endif()
 hot_add_script_modules(TARGET pre_gen1 ${pre_host} SCRIPTS player_v1.hot
