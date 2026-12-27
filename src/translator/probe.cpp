@@ -2044,7 +2044,7 @@ void make_pch(const std::string& out, const std::vector<std::string>& args, cons
         const auto time = std::filesystem::last_write_time(part, e1);
         const auto size = std::filesystem::file_size(part, e2);
         if (!e1 && !e2)
-            text += "pch " + std::to_string(time.time_since_epoch().count()) + " " + std::to_string(size) + "\n";
+            text += "pch " + std::to_string(static_cast<long long>(time.time_since_epoch().count())) + " " + std::to_string(size) + "\n";
     }
     if (tu)
         clang_disposeTranslationUnit(tu);

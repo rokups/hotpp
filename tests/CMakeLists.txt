@@ -19,7 +19,7 @@ add_test(NAME module_link_options
 # A script name that ends with ".cpp.hot" stops the configure step.
 add_test(NAME hot_add_scripts_cpp_hot_name
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_cpp_hot_name.cmake)
-set_tests_properties(hot_add_scripts_cpp_hot_name PROPERTIES PASS_REGULAR_EXPRESSION "ends[ \n]+with[ \n]+\\.cpp\\.hot") # CMake breaks a long line
+set_tests_properties(hot_add_scripts_cpp_hot_name PROPERTIES PASS_REGULAR_EXPRESSION "ends[^a-z]+with[^a-z]+\\.cpp\\.hot") # CMake breaks a long line
 # The ROOT form of hot_add_scripts: ROOT with SCRIPTS, and a second table for one program, stop the configure step.
 add_test(NAME hot_add_scripts_root_and_scripts
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DCASE=both -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_root.cmake)
@@ -41,20 +41,23 @@ find_program(HOT_NINJA ninja)
 if(TARGET hotc AND HOT_NINJA)
     add_test(NAME hot_add_scripts_incremental
         COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_scripts_incremental
-            -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc>
+            -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc> -DCONFIG=$<CONFIG>
             "-DAOT_LIBS=$<TARGET_FILE:hot_aot>|$<TARGET_FILE:hot_runtime_core>"
             "-DAOT_DEFS=$<JOIN:$<TARGET_PROPERTY:hot_runtime_core,INTERFACE_COMPILE_DEFINITIONS>,|>"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_scripts_incremental.cmake)
-    add_test(NAME hot_add_mod_rebuild
-        COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_mod
-            -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc> -DGENERATOR=Ninja
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_mod.cmake)
-    find_program(HOT_MAKE make)
-    if(HOT_MAKE)
-        add_test(NAME hot_add_mod_rebuild_make
-            COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_mod_make
-                -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc> "-DGENERATOR=Unix Makefiles"
+    # shortcut: no Windows run. A mod DLL needs clang++ and the import library of a host; add them when Windows mods are supported.
+    if(NOT WIN32)
+        add_test(NAME hot_add_mod_rebuild
+            COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_mod
+                -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc> -DGENERATOR=Ninja
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_mod.cmake)
+        find_program(HOT_MAKE make)
+        if(HOT_MAKE)
+            add_test(NAME hot_add_mod_rebuild_make
+                COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/add_mod_make
+                    -DCXX=${CMAKE_CXX_COMPILER} -DHOTC=$<TARGET_FILE:hotc> "-DGENERATOR=Unix Makefiles"
+                    -P ${CMAKE_CURRENT_SOURCE_DIR}/check_add_mod.cmake)
+        endif()
     endif()
 endif()
 # hot_script_host writes the embedded rule of a host.

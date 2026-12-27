@@ -8,6 +8,7 @@
 #include "ast_walk.h"
 #include "builtin_types.h"
 
+#include <algorithm>
 #include <map>
 #include <set>
 #include <string>

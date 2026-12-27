@@ -11502,7 +11502,7 @@ std::string probe_pch(const TranslateOptions& opt, const std::string& dir)
         std::error_code e1, e2;
         const auto time = fs::last_write_time(file, e1);
         const auto size = fs::file_size(file, e2);
-        return e1 || e2 ? std::string() : std::to_string(time.time_since_epoch().count()) + " " + std::to_string(size);
+        return e1 || e2 ? std::string() : std::to_string(static_cast<long long>(time.time_since_epoch().count())) + " " + std::to_string(size);
     };
     bool own = false; // the list is the one of this PCH
     for (std::string line; fresh && std::getline(in, line);)
@@ -11528,7 +11528,7 @@ std::string probe_pch(const TranslateOptions& opt, const std::string& dir)
     for (const std::string& d : opt.include_dirs)
     {
         const auto t = fs::last_write_time(d, ec);
-        state += d + " " + (ec ? std::string("-") : std::to_string(t.time_since_epoch().count())) + "\n";
+        state += d + " " + (ec ? std::string("-") : std::to_string(static_cast<long long>(t.time_since_epoch().count()))) + "\n";
     }
     const std::string bad = path + ".bad";
     const auto marked = fs::last_write_time(bad, ec);
