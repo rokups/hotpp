@@ -55,6 +55,7 @@
 #include <mutex>
 #include <set>
 #include <cstring>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <tuple>

@@ -334,7 +334,7 @@ std::string exe_stamp()
     const auto size = std::filesystem::file_size("/proc/self/exe", e1);
     const auto time = std::filesystem::last_write_time("/proc/self/exe", e2);
     if (!e1 && !e2)
-        return std::to_string(size) + ":" + std::to_string(time.time_since_epoch().count());
+        return std::to_string(size) + ":" + std::to_string(static_cast<long long>(time.time_since_epoch().count()));
 #endif
     return {}; // shortcut: no stamp off Linux, so no facts cache there; add the exe path of Windows and macOS when a build needs it
 }
@@ -355,7 +355,7 @@ SessionDiskHeader disk_header(const std::string& key)
             const auto size = std::filesystem::file_size(info.dli_fname, e1);
             const auto time = std::filesystem::last_write_time(info.dli_fname, e2);
             s += " " + std::string(info.dli_fname) + " " + (e1 || e2 ? std::string("?")
-                : std::to_string(size) + ":" + std::to_string(time.time_since_epoch().count()));
+                : std::to_string(size) + ":" + std::to_string(static_cast<long long>(time.time_since_epoch().count())));
         }
 #endif
         return s;

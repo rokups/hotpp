@@ -10406,8 +10406,8 @@ int Server::run()
         const auto& ct = std::use_facet<std::ctype<char>>(std::locale());
         for (int c = 0; c < 256; ++c)
         {
-            ct.narrow(static_cast<char>(c), 0);
-            ct.widen(static_cast<char>(c));
+            (void)ct.narrow(static_cast<char>(c), 0);
+            (void)ct.widen(static_cast<char>(c));
         }
     }
     std::thread reader([this] { reader_loop(); });
