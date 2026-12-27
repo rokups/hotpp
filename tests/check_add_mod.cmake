@@ -13,6 +13,10 @@ function(hot_check_mod expect_work)
     if(NOT ran STREQUAL expect_work)
         message(FATAL_ERROR "The mod build ran: ${ran}, expected: ${expect_work}: ${out}")
     endif()
+    # GNU Make 3.81 (macOS) compares file times in whole seconds, so the next edit needs a later second.
+    if(GENERATOR MATCHES "Makefiles")
+        execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 1)
+    endif()
 endfunction()
 
 # The SDK comes after the configure step. A space in the path checks the depfile escapes.
