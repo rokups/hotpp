@@ -135,6 +135,12 @@ void* __cdecl emutls_get_address(EmutlsControl* c)
     return it->second.get();
 }
 
+// std::_Facet_Register(std::_Facet_base*): std::use_facet of the JIT code gives a new facet to it. The function
+// of msvcprt.lib deletes the facet at the end of the process, but the virtual table is in the JIT code, and the
+// unload of the module frees that code. So this function lets the facet live. The cost is one small object for each
+// facet type in each loaded generation.
+void __cdecl keep_facet(void*) {}
+
 uint64_t address(const void* p)
 {
     return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(p));
@@ -157,6 +163,7 @@ void add_msvc_host_symbols(std::vector<const char*>& names, std::vector<uint64_t
     add("__emutls_v._Init_thread_epoch", &g_epoch_control);
     add("__emutls_get_address", reinterpret_cast<const void*>(&emutls_get_address));
     add("_Cnd_timedwait_for_unchecked", reinterpret_cast<const void*>(&_Cnd_timedwait_for_unchecked));
+    add("?_Facet_Register@std@@YAXPEAV_Facet_base@1@@Z", reinterpret_cast<const void*>(&keep_facet));
     // The allocator family: the process search finds some of these names in other modules (an
     // export of another C runtime). Those use another heap than the host.
     add_host_allocator_symbols(names, values);
