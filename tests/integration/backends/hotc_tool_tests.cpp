@@ -3114,10 +3114,10 @@ TEST(HotcTool, AotUnitAndRegistryGiveTheFilesOfTheBatch)
 TEST(HotcTool, AotUnitCompilesANullableClassBeforeItsDeclaration)
 {
     AotSplit s;
-    write_text(s.dir + "/nul.hot",
+    write_text(s.dir + "/nullable.hot",
         "class A {\n    public A? self;\n    public B? later;\n}\n\nclass B {\n    public int v = 1;\n}\n");
-    ASSERT_EQ(s.unit(s.dir + "/nul.hot", "nul"), 0) << s.log;
-    EXPECT_EQ(run_cxx(cat({kCxx17Flags, include_args(), {"-I", s.dir + "/out", s.dir + "/out/nul.aot.cpp"}}), s.log), 0)
+    ASSERT_EQ(s.unit(s.dir + "/nullable.hot", "nullable"), 0) << s.log;
+    EXPECT_EQ(run_cxx(cat({kCxx17Flags, include_args(), {"-I", s.dir + "/out", s.dir + "/out/nullable.aot.cpp"}}), s.log), 0)
         << s.log;
 }
 

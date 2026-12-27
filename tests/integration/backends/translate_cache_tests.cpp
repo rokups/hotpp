@@ -112,6 +112,19 @@ struct Fixture
         options.include_dirs = {dir};
     }
 
+    // Moves Widget.h to another folder and makes it a system header. Gives the folder.
+    // A header with this pragma makes each header that it includes a system header. An include path variable
+    // does not work on Windows: libclang.dll does not see a change of the environment in the test process.
+    std::string move_header_to_system() const
+    {
+        std::string system = scratch.file("system_inc");
+        fs::create_directories(system);
+        fs::rename(header, system + "/Widget.h");
+        write_file(header, "#pragma GCC system_header\n#include \"" + system + "/Widget.h\"\n");
+        make_old(header);
+        return system;
+    }
+
     hotc::TranslateResult translate(const hotc::TranslateOptions& o) const
     {
         hotc::TranslateResult r = hotc::translate(o);
@@ -526,15 +539,11 @@ TEST(TranslateCache, TouchedHeaderMisses)
 
 // The slot lines of the classes of the script change the output. The lines of the other
 // classes go through, so a hit gives the output of a translate with the new slot text.
-// A system header (a folder of CPLUS_INCLUDE_PATH here) is no dependency, but a change of it is a miss.
+// A system header is no dependency, but a change of it is a miss.
 TEST(TranslateCache, ChangedSystemHeaderMisses)
 {
     Fixture f;
-    const std::string system = f.scratch.file("system_inc");
-    fs::create_directories(system);
-    fs::rename(f.header, system + "/Widget.h");
-    EnvGuard cplus("CPLUS_INCLUDE_PATH", system.c_str());
-    f.options.include_dirs.clear();
+    const std::string system = f.move_header_to_system();
     hot::TranslateCache c(f.cache);
     const hotc::TranslateResult real = f.fill(c, f.options);
     for (const std::string& d : real.dependencies)
@@ -548,11 +557,7 @@ TEST(TranslateCache, ChangedSystemHeaderMisses)
 TEST(TranslateCache, DeletedSystemHeaderMisses)
 {
     Fixture f;
-    const std::string system = f.scratch.file("system_inc");
-    fs::create_directories(system);
-    fs::rename(f.header, system + "/Widget.h");
-    EnvGuard cplus("CPLUS_INCLUDE_PATH", system.c_str());
-    f.options.include_dirs.clear();
+    const std::string system = f.move_header_to_system();
     hot::TranslateCache c(f.cache);
     const auto started = fs::file_time_type::clock::now();
     const hotc::TranslateResult real = f.fill(c, f.options);
